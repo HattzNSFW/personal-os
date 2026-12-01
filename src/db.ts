@@ -391,6 +391,8 @@ export class PersonalDb extends Dexie {
 
   constructor() {
     super('personal-os');
+    // v1 had bad index declarations for reports/notifications (&periodId duplicated in index list).
+    // v2 fixes schema; no data transform needed.
     this.version(1).stores({
       workspaces: 'id',
       areas: 'id, orderIndex, archivedAt, name',
@@ -420,12 +422,16 @@ export class PersonalDb extends Dexie {
       settings: 'key',
       changeLog: 'id, entityType, entityId, at',
       usageEvents: 'id, type, at, [type+at]',
-      reports: 'id, periodId, generatedAt, &periodId',
+      reports: 'id, generatedAt, &periodId',
       recommendations: 'id, reportId, status',
       aiConversations: 'id, updatedAt',
       aiMessages: 'id, conversationId, createdAt',
-      notifications: 'id, dedupeKey, readAt, &dedupeKey',
+      notifications: 'id, readAt, &dedupeKey',
       lifeEvents: 'id, dateKey',
+    });
+    this.version(2).stores({
+      reports: 'id, generatedAt, &periodId',
+      notifications: 'id, readAt, &dedupeKey',
     });
   }
 }
