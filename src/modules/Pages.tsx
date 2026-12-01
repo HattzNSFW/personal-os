@@ -54,6 +54,7 @@ export default function Pages() {
         title="Páginas"
         subtitle="Documentos, notas e dashboards. A mesma estrutura de blocos, sem duplicar dados."
         actions={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setOpen(true)}>Nova página</Button>}
+        dataTour="pages"
       />
 
       <div className="toolbar">

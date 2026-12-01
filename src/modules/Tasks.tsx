@@ -145,6 +145,7 @@ export default function Tasks() {
         title="Tarefas"
         subtitle="Capture, priorize e conclua. A lista reflete o estado real, não uma intenção."
         actions={<Button variant="primary" icon={<Plus size={15} />} onClick={openCreate}>Nova tarefa</Button>}
+        dataTour="tasks"
       />
 
       <Tabs

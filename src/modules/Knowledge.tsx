@@ -37,7 +37,7 @@ export default function Knowledge() {
 
   return (
     <div>
-      <PageHeader eyebrow="Organizar" title="Conhecimento" subtitle="Busca local por páginas, tarefas, projetos e metas. Tudo fica no seu dispositivo." />
+      <PageHeader eyebrow="Organizar" title="Conhecimento" subtitle="Busca local por páginas, tarefas, projetos e metas. Tudo fica no seu dispositivo." dataTour="knowledge" />
       <div style={{ marginBottom: 14 }}><Card className="card-pad">
         <SearchBox value={query} onChange={setQuery} placeholder="Buscar em todo o workspace…" autoFocus />
         <div className="tiny" style={{ marginTop: 8 }}>Dica: Ctrl/Cmd+K abre a busca rápida de qualquer tela.</div>

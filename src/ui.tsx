@@ -52,9 +52,9 @@ export function Card({ children, className, as: Tag = 'div' }: { children: React
   return <Tag className={cx('card', className)}>{children}</Tag>;
 }
 
-export function PageHeader({ eyebrow, title, subtitle, actions }: { eyebrow?: string; title: string; subtitle?: string; actions?: ReactNode }) {
+export function PageHeader({ eyebrow, title, subtitle, actions, dataTour }: { eyebrow?: string; title: string; subtitle?: string; actions?: ReactNode; dataTour?: string }) {
   return (
-    <header className="page-header">
+    <header className="page-header" data-tour={dataTour}>
       <div>
         {eyebrow && <div className="eyebrow">{eyebrow}</div>}
         <h1>{title}</h1>

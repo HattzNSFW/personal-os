@@ -77,7 +77,13 @@ export default function Finance() {
 
   return (
     <div>
-      <PageHeader eyebrow="Vida" title="Finanças" subtitle="Visibilidade clara de entradas, saídas e categorias. Valores em reais, salvos localmente." actions={<><Button variant="secondary" onClick={() => setAccOpen(true)}>Nova conta</Button><Button variant="primary" icon={<Plus size={15} />} onClick={openCreate}>Lançamento</Button></>} />
+      <PageHeader
+        eyebrow="Vida"
+        title="Finanças"
+        subtitle="Visibilidade clara de entradas, saídas e categorias. Valores em reais, salvos localmente."
+        actions={<><Button variant="secondary" onClick={() => setAccOpen(true)}>Nova conta</Button><Button variant="primary" icon={<Plus size={15} />} onClick={openCreate}>Lançamento</Button></>}
+        dataTour="finance"
+      />
 
       <div className="finance-summary" style={{ marginBottom: 14 }}>
         <Card className="stat-card stat-green"><div className="stat-top"><span className="stat-label">Saldo estimado</span></div><strong className="stat-value">{formatMinor(totals.balance)}</strong><span className="stat-hint">abertura + entradas - saídas</span></Card>

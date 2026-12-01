@@ -89,55 +89,130 @@ function Splash({ error }: { error?: string }) {
   );
 }
 
-const tourSteps = [
-  { to: '/', title: 'Dashboard', body: 'Seu ponto de partida: visão do dia, captura rápida, métricas e atalhos para o que importa.' },
-  { to: '/pages', title: 'Páginas', body: 'Crie páginas e notas com blocos. Ideal para documentação pessoal, ideias e rotinas.' },
-  { to: '/databases', title: 'Databases', body: 'Organize informações em tabelas simples com propriedades e registros.' },
-  { to: '/tasks', title: 'Tarefas', body: 'Capture, priorize e acompanhe tarefas por status, prazo, projeto e área.' },
-  { to: '/projects', title: 'Projetos', body: 'Agrupe tarefas e acompanhe progresso de iniciativas maiores.' },
-  { to: '/goals', title: 'Metas', body: 'Defina objetivos, prazos e acompanhe evolução ao longo do tempo.' },
-  { to: '/habits', title: 'Hábitos', body: 'Registre check-ins diários/semanais e construa consistência.' },
-  { to: '/calendar', title: 'Calendário', body: 'Veja eventos e prazos em uma grade mensal para planejar sua semana.' },
-  { to: '/finance', title: 'Finanças', body: 'Registre contas, categorias e lançamentos. Os valores começam zerados para você preencher.' },
-  { to: '/studies', title: 'Estudos', body: 'Cadastre matérias, metas de minutos e sessões de estudo.' },
-  { to: '/knowledge', title: 'Conhecimento', body: 'Busque rapidamente em páginas, tarefas, projetos e metas.' },
-  { to: '/intelligence', title: 'Inteligência', body: 'Relatórios semanais locais, achados e recomendações com base no seu uso.' },
-  { to: '/ai', title: 'Assistente IA', body: 'Modo local por padrão. Se quiser IA externa, configure um proxy seguro nas Configurações.' },
-  { to: '/settings', title: 'Configurações', body: 'Backup/import, reset local, observador, relatórios e integração IA. Seus dados ficam neste dispositivo.' },
+type TourStep = {
+  to: string;
+  selector: string;
+  title: string;
+  body: string;
+  placement?: 'right' | 'bottom' | 'left' | 'top';
+};
+
+const tourSteps: TourStep[] = [
+  { to: '/', selector: '[data-tour="sidebar"]', title: 'Navegação principal', body: 'Aqui você acessa todas as áreas do seu Personal OS. Tudo organizado por contexto: organizar, executar, vida e sistema.', placement: 'right' },
+  { to: '/', selector: '[data-tour="dashboard"]', title: 'Dashboard', body: 'Sua visão do dia: captura rápida, prioridades, métricas e sinais do que precisa de atenção.', placement: 'bottom' },
+  { to: '/', selector: '[data-tour="search"]', title: 'Busca rápida', body: 'Use a busca ou ⌘K para pular para qualquer área, página ou ação em segundos.', placement: 'bottom' },
+  { to: '/pages', selector: '[data-tour="pages"]', title: 'Páginas', body: 'Crie documentos e notas com blocos. Ideal para ideias, rotinas e referências pessoais.', placement: 'bottom' },
+  { to: '/databases', selector: '[data-tour="databases"]', title: 'Databases', body: 'Estruture informações em coleções com propriedades e registros quando listas simples não bastam.', placement: 'bottom' },
+  { to: '/tasks', selector: '[data-tour="tasks"]', title: 'Tarefas', body: 'Capture, priorize e acompanhe o que fazer. Filtre por hoje, inbox, projeto, área e status.', placement: 'bottom' },
+  { to: '/projects', selector: '[data-tour="projects"]', title: 'Projetos', body: 'Agrupe tarefas e acompanhe progresso de iniciativas maiores com clareza.', placement: 'bottom' },
+  { to: '/goals', selector: '[data-tour="goals"]', title: 'Metas', body: 'Defina objetivos, prazos e evolução. Conecte metas ao seu trabalho diário.', placement: 'bottom' },
+  { to: '/habits', selector: '[data-tour="habits"]', title: 'Hábitos', body: 'Registre check-ins diários ou semanais e construa consistência ao longo do tempo.', placement: 'bottom' },
+  { to: '/calendar', selector: '[data-tour="calendar"]', title: 'Calendário', body: 'Visualize eventos e prazos em uma grade mensal para planejar sua semana.', placement: 'bottom' },
+  { to: '/finance', selector: '[data-tour="finance"]', title: 'Finanças', body: 'Controle contas, categorias e lançamentos. Começa zerado para você preencher com seus dados.', placement: 'bottom' },
+  { to: '/studies', selector: '[data-tour="studies"]', title: 'Estudos', body: 'Organize matérias, metas de minutos e sessões de estudo.', placement: 'bottom' },
+  { to: '/knowledge', selector: '[data-tour="knowledge"]', title: 'Conhecimento', body: 'Busque em páginas, tarefas, projetos e metas a partir de um só lugar.', placement: 'bottom' },
+  { to: '/intelligence', selector: '[data-tour="intelligence"]', title: 'Inteligência', body: 'Relatórios semanais locais, achados e recomendações baseados no seu uso — com privacidade.', placement: 'bottom' },
+  { to: '/ai', selector: '[data-tour="ai"]', title: 'Assistente IA', body: 'Modo local por padrão. Para IA externa, configure um proxy seguro nas Configurações — sem segredo no frontend.', placement: 'bottom' },
+  { to: '/settings', selector: '[data-tour="settings"]', title: 'Configurações', body: 'Backup/import, reset, observador, relatórios e integrações. Seus dados ficam neste dispositivo.', placement: 'bottom' },
 ];
 
 function Tour() {
   const open = useUi((s) => s.tourOpen);
   const close = useUi((s) => s.closeTour);
   const navigate = useNavigate();
+  const location = useLocation();
   const [step, setStep] = useState(0);
+  const [rect, setRect] = useState<DOMRect | null>(null);
+  const [ready, setReady] = useState(false);
 
-  useEffect(() => { if (open) setStep(0); }, [open]);
+  useEffect(() => { if (open) { setStep(0); setReady(false); } }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const s = tourSteps[step];
-    if (s) navigate(s.to);
-  }, [open, step, navigate]);
+    if (s && location.pathname !== s.to) navigate(s.to);
+  }, [open, step, navigate, location.pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const s = tourSteps[step];
+    if (!s) return;
+    let frame = 0;
+    let tries = 0;
+    const measure = () => {
+      const el = document.querySelector(s.selector);
+      if (el) {
+        const r = el.getBoundingClientRect();
+        setRect(r);
+        setReady(true);
+        return;
+      }
+      tries += 1;
+      if (tries < 40) frame = window.requestAnimationFrame(measure);
+      else { setRect(null); setReady(true); }
+    };
+    setReady(false);
+    frame = window.requestAnimationFrame(measure);
+    const onResize = () => { const el = document.querySelector(s.selector); if (el) setRect(el.getBoundingClientRect()); };
+    window.addEventListener('resize', onResize);
+    window.addEventListener('scroll', onResize, true);
+    return () => { window.cancelAnimationFrame(frame); window.removeEventListener('resize', onResize); window.removeEventListener('scroll', onResize, true); };
+  }, [open, step, location.pathname]);
 
   if (!open) return null;
   const current = tourSteps[step];
-  const last = step === tourSteps.length - 1;
+  const last = step === tourSteps.length - 1; if (!current) return null;
 
   async function finish() {
     await setSetting('tourCompleted', true).catch(() => undefined);
     close();
   }
 
+  const pad = 10;
+  const spotlight = rect ? {
+    top: Math.max(8, rect.top - pad),
+    left: Math.max(8, rect.left - pad),
+    width: rect.width + pad * 2,
+    height: rect.height + pad * 2,
+  } : null;
+
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const cardW = Math.min(380, vw - 24);
+  let cardTop = vh - 220;
+  let cardLeft = vw - cardW - 20;
+  if (spotlight) {
+    const place = current.placement ?? 'bottom';
+    if (place === 'right') {
+      cardLeft = Math.min(vw - cardW - 12, spotlight.left + spotlight.width + 16);
+      cardTop = Math.max(12, Math.min(vh - 260, spotlight.top));
+      if (cardLeft + cardW > vw - 12) { cardLeft = Math.max(12, spotlight.left); cardTop = Math.min(vh - 260, spotlight.top + spotlight.height + 14); }
+    } else if (place === 'left') {
+      cardLeft = Math.max(12, spotlight.left - cardW - 16);
+      cardTop = Math.max(12, Math.min(vh - 260, spotlight.top));
+    } else if (place === 'top') {
+      cardLeft = Math.max(12, Math.min(vw - cardW - 12, spotlight.left));
+      cardTop = Math.max(12, spotlight.top - 230);
+    } else {
+      cardLeft = Math.max(12, Math.min(vw - cardW - 12, spotlight.left));
+      cardTop = Math.min(vh - 260, spotlight.top + spotlight.height + 14);
+      if (cardTop + 240 > vh) cardTop = Math.max(12, spotlight.top - 230);
+    }
+  }
+  if (vw < 700) { cardLeft = 12; cardTop = vh - 250; }
+
   return (
-    <div className="tour-backdrop" role="dialog" aria-modal="true" aria-label="Tour do Personal OS">
-      <div className="tour-card card">
+    <div className="tour-layer" aria-live="polite">
+      <div className="tour-mask" onClick={() => void finish()} />
+      {spotlight && <div className={cx('tour-spotlight', ready && 'ready')} style={{ top: spotlight.top, left: spotlight.left, width: spotlight.width, height: spotlight.height }} />}
+      <div className={cx('tour-card card', ready && 'ready')} style={{ top: cardTop, left: cardLeft, width: cardW }} role="dialog" aria-modal="true" aria-label="Tour do Personal OS">
         <div className="tour-progress"><span style={{ width: `${((step + 1) / tourSteps.length) * 100}%` }} /></div>
+        <div className="tour-step-badge">Passo {step + 1}/{tourSteps.length}</div>
         <div className="eyebrow">Tour guiado</div>
         <h2 className="tour-title">{current?.title}</h2>
         <p className="tour-body">{current?.body}</p>
-        <div className="tour-meta">Área {step + 1} de {tourSteps.length}</div>
         <div className="tour-actions">
-          <button className="btn btn-ghost btn-sm" onClick={() => void finish()}>Pular tour</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => void finish()}>Pular</button>
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn btn-secondary btn-sm" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0}>Anterior</button>
             {last ? (
@@ -286,7 +361,7 @@ function Shell() {
   return (
     <div className="app-shell">
       {sidebarOpen && <div className="sidebar-backdrop" onClick={() => setSidebar(false)} />}
-      <aside className={cx('sidebar', sidebarOpen && 'open')} aria-label="Navegação principal">
+      <aside className={cx('sidebar', sidebarOpen && 'open')} aria-label="Navegação principal" data-tour="sidebar">
         <div className="brand">
           <div className="brand-mark"><Zap size={18} /></div>
           <div>
@@ -332,7 +407,7 @@ function Shell() {
             <span>Personal OS</span><ChevronRight size={13} /><strong>{title}</strong>
           </div>
           <div className="top-actions">
-            <button className="search-box" onClick={() => useUi.getState().setPalette(true)} style={{ cursor: 'pointer', textAlign: 'left' }}>
+            <button className="search-box" onClick={() => useUi.getState().setPalette(true)} style={{ cursor: 'pointer', textAlign: 'left' }} data-tour="search">
               <Search size={15} /><span style={{ fontSize: 12.5 }}>Buscar…</span>
               <span style={{ marginLeft: 'auto', fontSize: 10, color: 'var(--text-3)' }}>⌘K</span>
             </button>

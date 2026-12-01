@@ -83,7 +83,7 @@ export default function AiPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Sistema" title="Assistente IA" subtitle="Camada opcional. O app funciona sem IA; com proxy configurado, você pode pedir leituras e rascunhos com contexto mínimo." actions={<Button variant="ghost" icon={<Trash2 size={14} />} onClick={clear}>Limpar</Button>} />
+      <PageHeader eyebrow="Sistema" title="Assistente IA" subtitle="Camada opcional. O app funciona sem IA; com proxy configurado, você pode pedir leituras e rascunhos com contexto mínimo." actions={<Button variant="ghost" icon={<Trash2 size={14} />} onClick={clear}>Limpar</Button>} dataTour="ai" />
 
       <div className="ai-note" style={{ marginBottom: 14 }}>
         <Sparkles size={14} style={{ verticalAlign: 'middle', marginRight: 6 }} />

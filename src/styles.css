@@ -467,15 +467,40 @@ mark { background: rgba(139, 124, 246, 0.3); color: #e6e0ff; border-radius: 3px;
 .palette-empty { padding: 26px; text-align: center; color: var(--text-3); font-size: 13px; }
 
 /* ---------- Tour ---------- */
-.tour-backdrop { position: fixed; inset: 0; background: rgba(4, 5, 8, 0.55); backdrop-filter: blur(4px); z-index: 1300; display: flex; align-items: flex-end; justify-content: flex-end; padding: 20px; }
-.tour-card { width: min(420px, calc(100vw - 24px)); padding: 20px; position: relative; overflow: hidden; animation: rise 180ms var(--ease); }
-.tour-progress { position: absolute; left: 0; top: 0; right: 0; height: 2px; background: var(--bg-3); }
-.tour-progress span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), #a99df9); transition: width 220ms var(--ease); }
-.tour-title { font-size: 22px; font-weight: 640; letter-spacing: -0.02em; margin-top: 4px; }
-.tour-body { color: var(--text-2); font-size: 13.5px; margin-top: 8px; line-height: 1.6; }
-.tour-meta { font-size: 11.5px; color: var(--text-3); margin-top: 14px; }
-.tour-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
-@media (max-width: 640px) { .tour-backdrop { align-items: flex-end; justify-content: center; padding: 12px; } .tour-card { width: 100%; } }
+.tour-layer { position: fixed; inset: 0; z-index: 1400; pointer-events: none; }
+.tour-mask { position: absolute; inset: 0; background: rgba(2, 4, 8, 0.18); pointer-events: auto; }
+.tour-spotlight {
+  position: fixed; border-radius: 14px; pointer-events: none;
+  box-shadow: 0 0 0 9999px rgba(3, 5, 10, 0.62), 0 0 0 1px rgba(139,124,246,0.55), 0 0 0 6px rgba(139,124,246,0.12), 0 18px 60px rgba(0,0,0,0.45);
+  transition: top 420ms cubic-bezier(.2,.9,.2,1), left 420ms cubic-bezier(.2,.9,.2,1), width 420ms cubic-bezier(.2,.9,.2,1), height 420ms cubic-bezier(.2,.9,.2,1), opacity 220ms ease;
+  opacity: 0;
+}
+.tour-spotlight.ready { opacity: 1; }
+.tour-spotlight::after {
+  content: ''; position: absolute; inset: -2px; border-radius: inherit;
+  background: linear-gradient(120deg, rgba(139,124,246,0.0), rgba(139,124,246,0.22), rgba(139,124,246,0.0));
+  opacity: .8; filter: blur(0.5px); animation: tourPulse 2.2s ease-in-out infinite;
+}
+@keyframes tourPulse { 0%,100% { opacity: .25; } 50% { opacity: .85; } }
+.tour-card {
+  position: fixed; padding: 18px 18px 16px; z-index: 1401; pointer-events: auto;
+  background: linear-gradient(180deg, rgba(28,32,42,0.96), rgba(17,19,26,0.96));
+  border: 1px solid rgba(139,124,246,0.28); box-shadow: 0 24px 80px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.02);
+  backdrop-filter: blur(14px);
+  transition: top 420ms cubic-bezier(.2,.9,.2,1), left 420ms cubic-bezier(.2,.9,.2,1), opacity 220ms ease, transform 220ms ease;
+  opacity: 0; transform: translateY(6px) scale(.985);
+}
+.tour-card.ready { opacity: 1; transform: translateY(0) scale(1); }
+.tour-progress { position: absolute; left: 0; top: 0; right: 0; height: 2px; background: rgba(255,255,255,0.06); }
+.tour-progress span { display: block; height: 100%; background: linear-gradient(90deg, #7c6ce8, #b6abff); box-shadow: 0 0 14px rgba(139,124,246,.55); transition: width 380ms cubic-bezier(.2,.9,.2,1); }
+.tour-step-badge { position: absolute; top: 12px; right: 12px; font-size: 10px; color: var(--text-3); background: rgba(255,255,255,0.04); border: 1px solid var(--border-1); padding: 2px 7px; border-radius: 999px; letter-spacing: .03em; }
+.tour-title { font-size: 20px; font-weight: 650; letter-spacing: -0.02em; margin-top: 2px; }
+.tour-body { color: var(--text-2); font-size: 13.5px; margin-top: 8px; line-height: 1.65; }
+.tour-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 18px; }
+@media (max-width: 700px) {
+  .tour-card { top: auto !important; bottom: 12px !important; left: 12px !important; width: calc(100vw - 24px) !important; }
+  .tour-spotlight { box-shadow: 0 0 0 9999px rgba(3, 5, 10, 0.68), 0 0 0 1px rgba(139,124,246,0.55), 0 0 0 6px rgba(139,124,246,0.12); }
+}
 
 /* ---------- Settings ---------- */
 .settings-grid { display: grid; grid-template-columns: 220px 1fr; gap: 20px; align-items: start; }

@@ -98,6 +98,7 @@ export default function Dashboard() {
         title={`${greeting()}, bem-vindo de volta`}
         subtitle="Sua visão de hoje: o que importa, o que está em movimento e o que precisa de atenção."
         actions={<Button variant="primary" icon={<Plus size={15} />} onClick={() => navigate('/tasks?new=1')}>Nova tarefa</Button>}
+        dataTour="dashboard"
       />
 
       <div className="stat-grid">

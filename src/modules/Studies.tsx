@@ -49,7 +49,13 @@ export default function Studies() {
 
   return (
     <div>
-      <PageHeader eyebrow="Vida" title="Estudos" subtitle="Matérias, sessões e tempo real de estudo. Sem gamificação vazia — só clareza." actions={<><Button variant="secondary" onClick={() => setOpenSubject(true)}>Nova matéria</Button><Button variant="primary" icon={<Plus size={15} />} onClick={() => { setDraft((d) => ({ ...d, subjectId: subjects?.[0]?.id ?? '' })); setOpenSession(true); }}>Registrar sessão</Button></>} />
+      <PageHeader
+        eyebrow="Vida"
+        title="Estudos"
+        subtitle="Matérias, sessões e tempo real de estudo. Sem gamificação vazia - só clareza."
+        actions={<><Button variant="secondary" onClick={() => setOpenSubject(true)}>Nova matéria</Button><Button variant="primary" icon={<Plus size={15} />} onClick={() => { setDraft((d) => ({ ...d, subjectId: subjects?.[0]?.id ?? '' })); setOpenSession(true); }}>Registrar sessão</Button></>}
+        dataTour="studies"
+      />
 
       <div className="stat-grid" style={{ marginBottom: 14 }}>
         <Card className="stat-card stat-violet"><div className="stat-top"><span className="stat-label">Esta semana</span></div><strong className="stat-value">{formatMinutes(weekMinutes)}</strong><span className="stat-hint">últimos 7 dias</span></Card>

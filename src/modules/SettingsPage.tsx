@@ -93,7 +93,7 @@ export default function SettingsPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Sistema" title="Configurações" subtitle="Controle do workspace, privacidade, backup e integrações opcionais." />
+      <PageHeader eyebrow="Sistema" title="Configurações" subtitle="Controle do workspace, privacidade, backup e integrações opcionais." dataTour="settings" />
 
       <div className="settings-grid">
         <div className="settings-nav">
