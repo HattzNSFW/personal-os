@@ -1,0 +1,152 @@
+import { useMemo, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { Plus, Trash2 } from 'lucide-react';
+import { cx, dateKey, formatDate, formatMinor, parseMinor } from '../core';
+import { db, type FinanceAccount, type FinanceTransaction } from '../db';
+import { createEntity, softDelete } from '../repo';
+import { useUi } from '../store';
+import { Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Progress, SearchBox, Select, Tabs } from '../ui';
+
+type Draft = { description: string; kind: 'income' | 'expense'; amount: string; dateKey: string; accountId: string; categoryId: string };
+const empty = (accountId = ''): Draft => ({ description: '', kind: 'expense', amount: '', dateKey: dateKey(), accountId, categoryId: '' });
+
+export default function Finance() {
+  const notify = useUi((s) => s.notify);
+  const [tab, setTab] = useState<'overview' | 'transactions'>('overview');
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<Draft>(empty());
+  const [accOpen, setAccOpen] = useState(false);
+  const [accName, setAccName] = useState('');
+  const [accBalance, setAccBalance] = useState('0');
+
+  const accounts = useLiveQuery(() => db.financeAccounts.filter((a) => a.deletedAt === null && a.archivedAt === null).toArray(), [], [] as FinanceAccount[]);
+  const categories = useLiveQuery(() => db.financeCategories.filter((c) => c.deletedAt === null).toArray(), [], []);
+  const txs = useLiveQuery(() => db.financeTransactions.filter((t) => t.deletedAt === null).reverse().sortBy('dateKey'), [], [] as FinanceTransaction[]);
+
+  const totals = useMemo(() => {
+    const income = (txs ?? []).filter((t) => t.kind === 'income').reduce((s, t) => s + t.amountMinor, 0);
+    const expense = (txs ?? []).filter((t) => t.kind === 'expense').reduce((s, t) => s + t.amountMinor, 0);
+    const opening = (accounts ?? []).reduce((s, a) => s + a.openingBalanceMinor, 0);
+    return { income, expense, balance: opening + income - expense };
+  }, [txs, accounts]);
+
+  const byCategory = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const t of txs ?? []) {
+      if (t.kind !== 'expense') continue;
+      const key = t.categoryId ?? 'none';
+      map.set(key, (map.get(key) ?? 0) + t.amountMinor);
+    }
+    return [...map.entries()].map(([id, amountMinor]) => ({ id, amountMinor, name: (categories ?? []).find((c) => c.id === id)?.name ?? 'Sem categoria' }))
+      .sort((a, b) => b.amountMinor - a.amountMinor);
+  }, [txs, categories]);
+  const maxCat = Math.max(1, ...byCategory.map((c) => c.amountMinor));
+
+  const filtered = (txs ?? []).filter((t) => !query.trim() || t.description.toLowerCase().includes(query.toLowerCase()));
+
+  function openCreate() {
+    setDraft(empty((accounts ?? [])[0]?.id ?? ''));
+    setOpen(true);
+  }
+
+  async function save() {
+    const amountMinor = parseMinor(draft.amount);
+    if (!draft.description.trim() || amountMinor <= 0 || !draft.accountId) return;
+    await createEntity(db.financeTransactions, {
+      accountId: draft.accountId, categoryId: draft.categoryId || null, kind: draft.kind,
+      amountMinor, currency: 'BRL', dateKey: draft.dateKey, description: draft.description.trim(), tags: [],
+    }, 'financeTransaction');
+    setOpen(false);
+    notify('Lançamento registrado.', 'success');
+  }
+
+  async function remove(tx: FinanceTransaction) {
+    if (!window.confirm('Excluir este lançamento?')) return;
+    await softDelete(db.financeTransactions, tx.id, 'financeTransaction');
+    notify('Lançamento excluído.', 'success');
+  }
+
+  async function saveAccount() {
+    const name = accName.trim();
+    if (!name) return;
+    await createEntity(db.financeAccounts, { name, type: 'checking', currency: 'BRL', openingBalanceMinor: parseMinor(accBalance), archivedAt: null }, 'financeAccount');
+    setAccName(''); setAccBalance('0'); setAccOpen(false);
+    notify('Conta criada.', 'success');
+  }
+
+  return (
+    <div>
+      <PageHeader eyebrow="Vida" title="Finanças" subtitle="Visibilidade clara de entradas, saídas e categorias. Valores em reais, salvos localmente." actions={<><Button variant="secondary" onClick={() => setAccOpen(true)}>Nova conta</Button><Button variant="primary" icon={<Plus size={15} />} onClick={openCreate}>Lançamento</Button></>} />
+
+      <div className="finance-summary" style={{ marginBottom: 14 }}>
+        <Card className="stat-card stat-green"><div className="stat-top"><span className="stat-label">Saldo estimado</span></div><strong className="stat-value">{formatMinor(totals.balance)}</strong><span className="stat-hint">abertura + entradas - saídas</span></Card>
+        <Card className="stat-card stat-blue"><div className="stat-top"><span className="stat-label">Entradas</span></div><strong className="stat-value">{formatMinor(totals.income)}</strong><span className="stat-hint">total registrado</span></Card>
+        <Card className="stat-card stat-amber"><div className="stat-top"><span className="stat-label">Saídas</span></div><strong className="stat-value">{formatMinor(totals.expense)}</strong><span className="stat-hint">total registrado</span></Card>
+      </div>
+
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: 'overview', label: 'Visão geral' }, { id: 'transactions', label: 'Lançamentos', count: (txs ?? []).length }]} />
+
+      {tab === 'overview' ? (
+        <div className="grid-2">
+          <Card className="card-pad">
+            <div className="section-header"><h2>Por categoria</h2><span>despesas</span></div>
+            {byCategory.length === 0 ? <p className="tiny">Sem despesas registradas.</p> : byCategory.map((c) => (
+              <div className="category-bar" key={c.id}>
+                <div className="spread"><span>{c.name}</span><span className="mono">{formatMinor(c.amountMinor)}</span></div>
+                <Progress value={(c.amountMinor / maxCat) * 100} tone="amber" label={c.name} />
+              </div>
+            ))}
+          </Card>
+          <Card>
+            <div className="section-header" style={{ padding: '14px 16px 0' }}><h2>Contas</h2><span>{(accounts ?? []).length}</span></div>
+            {(accounts ?? []).length === 0 ? <EmptyState title="Nenhuma conta" description="Crie uma conta para começar a registrar lançamentos." action={<Button size="sm" onClick={() => setAccOpen(true)}>Criar conta</Button>} /> : (
+              <div className="list">{(accounts ?? []).map((a) => {
+                const bal = a.openingBalanceMinor + (txs ?? []).filter((t) => t.accountId === a.id).reduce((s, t) => s + (t.kind === 'income' ? t.amountMinor : -t.amountMinor), 0);
+                return <div className="list-row" key={a.id}><div className="row-main"><div className="row-title">{a.name}</div><div className="row-sub">{a.type}</div></div><strong className={cx('mono', bal >= 0 ? 'money-pos' : 'money-neg')}>{formatMinor(bal)}</strong></div>;
+              })}</div>
+            )}
+          </Card>
+        </div>
+      ) : (
+        <Card>
+          <div style={{ padding: '12px 16px' }}><SearchBox value={query} onChange={setQuery} placeholder="Buscar lançamentos…" /></div>
+          {filtered.length === 0 ? <EmptyState title="Sem lançamentos" description="Registre uma entrada ou saída para acompanhar seu dinheiro." action={<Button size="sm" onClick={openCreate}>Novo lançamento</Button>} /> : (
+            <div className="table-wrap"><table className="data-table"><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Conta</th><th style={{ textAlign: 'right' }}>Valor</th><th></th></tr></thead><tbody>
+              {filtered.map((t) => {
+                const cat = (categories ?? []).find((c) => c.id === t.categoryId);
+                const acc = (accounts ?? []).find((a) => a.id === t.accountId);
+                return (
+                  <tr key={t.id}>
+                    <td className="tiny">{formatDate(t.dateKey)}</td>
+                    <td><div className="cell-main">{t.description}</div></td>
+                    <td><Badge tone={t.kind === 'income' ? 'green' : 'neutral'}>{cat?.name ?? t.kind}</Badge></td>
+                    <td className="tiny">{acc?.name ?? '—'}</td>
+                    <td style={{ textAlign: 'right' }} className={cx('mono', t.kind === 'income' ? 'money-pos' : 'money-neg')}>{t.kind === 'income' ? '+' : '-'}{formatMinor(t.amountMinor)}</td>
+                    <td><button className="icon-btn" aria-label="Excluir lançamento" onClick={() => remove(t)}><Trash2 size={14} /></button></td>
+                  </tr>
+                );
+              })}
+            </tbody></table></div>
+          )}
+        </Card>
+      )}
+
+      <Modal open={open} onClose={() => setOpen(false)} title="Novo lançamento" footer={<><Button variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button><Button variant="primary" onClick={save}>Salvar</Button></>}>
+        <Field label="Descrição"><Input value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} placeholder="Ex.: Mercado" autoFocus /></Field>
+        <div className="grid-2">
+          <Field label="Tipo"><Select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as 'income' | 'expense' })}><option value="expense">Saída</option><option value="income">Entrada</option></Select></Field>
+          <Field label="Valor (R$)"><Input inputMode="decimal" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} placeholder="0,00" /></Field>
+          <Field label="Data"><Input type="date" value={draft.dateKey} onChange={(e) => setDraft({ ...draft, dateKey: e.target.value })} /></Field>
+          <Field label="Conta"><Select value={draft.accountId} onChange={(e) => setDraft({ ...draft, accountId: e.target.value })}><option value="">Selecione</option>{(accounts ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</Select></Field>
+          <Field label="Categoria"><Select value={draft.categoryId} onChange={(e) => setDraft({ ...draft, categoryId: e.target.value })}><option value="">Sem categoria</option>{(categories ?? []).filter((c) => c.kind === draft.kind).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
+        </div>
+      </Modal>
+
+      <Modal open={accOpen} onClose={() => setAccOpen(false)} title="Nova conta" footer={<><Button variant="ghost" onClick={() => setAccOpen(false)}>Cancelar</Button><Button variant="primary" onClick={saveAccount}>Criar conta</Button></>}>
+        <Field label="Nome"><Input value={accName} onChange={(e) => setAccName(e.target.value)} placeholder="Conta principal" autoFocus /></Field>
+        <Field label="Saldo inicial (R$)"><Input inputMode="decimal" value={accBalance} onChange={(e) => setAccBalance(e.target.value)} /></Field>
+      </Modal>
+    </div>
+  );
+}
