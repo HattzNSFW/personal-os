@@ -113,6 +113,10 @@ export default function SettingsPage() {
                 <div><h3>Relatórios semanais</h3><p>Gera automaticamente um relatório local quando você abre o app em uma nova semana.</p></div>
                 <Toggle checked={reportsEnabled} onChange={setReportsEnabled} label="Relatórios semanais" />
               </div>
+              <div className="setting-row">
+                <div><h3>Tour guiado</h3><p>Revê a apresentação das áreas e funções principais do Personal OS.</p></div>
+                <Button variant="secondary" onClick={() => useUi.getState().openTour()}>Iniciar tour</Button>
+              </div>
               <div className="row"><Button variant="primary" icon={<Save size={14} />} onClick={async () => { await saveWorkspace(); await saveFlags(); }}>Salvar</Button></div>
             </Card>
           )}

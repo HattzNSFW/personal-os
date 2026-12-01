@@ -466,6 +466,17 @@ mark { background: rgba(139, 124, 246, 0.3); color: #e6e0ff; border-radius: 3px;
 .palette-item .kbd { margin-left: auto; font-size: 10px; color: var(--text-3); border: 1px solid var(--border-1); border-radius: 4px; padding: 1px 5px; }
 .palette-empty { padding: 26px; text-align: center; color: var(--text-3); font-size: 13px; }
 
+/* ---------- Tour ---------- */
+.tour-backdrop { position: fixed; inset: 0; background: rgba(4, 5, 8, 0.55); backdrop-filter: blur(4px); z-index: 1300; display: flex; align-items: flex-end; justify-content: flex-end; padding: 20px; }
+.tour-card { width: min(420px, calc(100vw - 24px)); padding: 20px; position: relative; overflow: hidden; animation: rise 180ms var(--ease); }
+.tour-progress { position: absolute; left: 0; top: 0; right: 0; height: 2px; background: var(--bg-3); }
+.tour-progress span { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), #a99df9); transition: width 220ms var(--ease); }
+.tour-title { font-size: 22px; font-weight: 640; letter-spacing: -0.02em; margin-top: 4px; }
+.tour-body { color: var(--text-2); font-size: 13.5px; margin-top: 8px; line-height: 1.6; }
+.tour-meta { font-size: 11.5px; color: var(--text-3); margin-top: 14px; }
+.tour-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+@media (max-width: 640px) { .tour-backdrop { align-items: flex-end; justify-content: center; padding: 12px; } .tour-card { width: 100%; } }
+
 /* ---------- Settings ---------- */
 .settings-grid { display: grid; grid-template-columns: 220px 1fr; gap: 20px; align-items: start; }
 .settings-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 78px; }

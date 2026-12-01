@@ -10,7 +10,7 @@ import { cx, dateKey } from './core';
 import { db } from './db';
 import { ensureSeed } from './seed';
 import { ensureWeeklyReport } from './lib/intelligence';
-import { getSetting, recordUsage } from './repo';
+import { getSetting, recordUsage, setSetting } from './repo';
 import { useUi } from './store';
 import { DynIcon, IconButton } from './ui';
 import Dashboard from './modules/Dashboard';
@@ -84,6 +84,69 @@ function Splash({ error }: { error?: string }) {
           {error ?? 'Preparando seu workspace local…'}
         </p>
         {error && <p style={{ color: 'var(--text-3)', fontSize: 12, marginTop: 12 }}>Se estiver em navegação privada, o IndexedDB pode estar bloqueado.</p>}
+      </div>
+    </div>
+  );
+}
+
+const tourSteps = [
+  { to: '/', title: 'Dashboard', body: 'Seu ponto de partida: visão do dia, captura rápida, métricas e atalhos para o que importa.' },
+  { to: '/pages', title: 'Páginas', body: 'Crie páginas e notas com blocos. Ideal para documentação pessoal, ideias e rotinas.' },
+  { to: '/databases', title: 'Databases', body: 'Organize informações em tabelas simples com propriedades e registros.' },
+  { to: '/tasks', title: 'Tarefas', body: 'Capture, priorize e acompanhe tarefas por status, prazo, projeto e área.' },
+  { to: '/projects', title: 'Projetos', body: 'Agrupe tarefas e acompanhe progresso de iniciativas maiores.' },
+  { to: '/goals', title: 'Metas', body: 'Defina objetivos, prazos e acompanhe evolução ao longo do tempo.' },
+  { to: '/habits', title: 'Hábitos', body: 'Registre check-ins diários/semanais e construa consistência.' },
+  { to: '/calendar', title: 'Calendário', body: 'Veja eventos e prazos em uma grade mensal para planejar sua semana.' },
+  { to: '/finance', title: 'Finanças', body: 'Registre contas, categorias e lançamentos. Os valores começam zerados para você preencher.' },
+  { to: '/studies', title: 'Estudos', body: 'Cadastre matérias, metas de minutos e sessões de estudo.' },
+  { to: '/knowledge', title: 'Conhecimento', body: 'Busque rapidamente em páginas, tarefas, projetos e metas.' },
+  { to: '/intelligence', title: 'Inteligência', body: 'Relatórios semanais locais, achados e recomendações com base no seu uso.' },
+  { to: '/ai', title: 'Assistente IA', body: 'Modo local por padrão. Se quiser IA externa, configure um proxy seguro nas Configurações.' },
+  { to: '/settings', title: 'Configurações', body: 'Backup/import, reset local, observador, relatórios e integração IA. Seus dados ficam neste dispositivo.' },
+];
+
+function Tour() {
+  const open = useUi((s) => s.tourOpen);
+  const close = useUi((s) => s.closeTour);
+  const navigate = useNavigate();
+  const [step, setStep] = useState(0);
+
+  useEffect(() => { if (open) setStep(0); }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const s = tourSteps[step];
+    if (s) navigate(s.to);
+  }, [open, step, navigate]);
+
+  if (!open) return null;
+  const current = tourSteps[step];
+  const last = step === tourSteps.length - 1;
+
+  async function finish() {
+    await setSetting('tourCompleted', true).catch(() => undefined);
+    close();
+  }
+
+  return (
+    <div className="tour-backdrop" role="dialog" aria-modal="true" aria-label="Tour do Personal OS">
+      <div className="tour-card card">
+        <div className="tour-progress"><span style={{ width: `${((step + 1) / tourSteps.length) * 100}%` }} /></div>
+        <div className="eyebrow">Tour guiado</div>
+        <h2 className="tour-title">{current?.title}</h2>
+        <p className="tour-body">{current?.body}</p>
+        <div className="tour-meta">Área {step + 1} de {tourSteps.length}</div>
+        <div className="tour-actions">
+          <button className="btn btn-ghost btn-sm" onClick={() => void finish()}>Pular tour</button>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn btn-secondary btn-sm" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0}>Anterior</button>
+            {last ? (
+              <button className="btn btn-primary btn-sm" onClick={() => void finish()}>Concluir</button>
+            ) : (
+              <button className="btn btn-primary btn-sm" onClick={() => setStep((s) => Math.min(tourSteps.length - 1, s + 1))}>Próximo</button>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -172,7 +235,12 @@ function Shell() {
     let cancelled = false;
     ensureSeed()
       .then(() => ensureWeeklyReport())
-      .then(() => { if (!cancelled) setReady(true); })
+      .then(async () => {
+        if (cancelled) return;
+        setReady(true);
+        const done = await getSetting<boolean>('tourCompleted', false).catch(() => false);
+        if (!done && !cancelled) window.setTimeout(() => useUi.getState().openTour(), 350);
+      })
       .catch((err: unknown) => { if (!cancelled) setBootError(err instanceof Error ? err.message : 'Falha ao abrir o banco local.'); });
     return () => { cancelled = true; };
   }, []);
@@ -294,6 +362,7 @@ function Shell() {
       </div>
 
       <Palette />
+      <Tour />
       {toast && (
         <div className={cx('toast', toast.tone)} role="status">
           <DynIcon name={toast.tone === 'error' ? 'x' : 'check'} size={15} />
