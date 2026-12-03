@@ -13,6 +13,7 @@ export default function Studies() {
   const sessions = useLiveQuery(() => db.studySessions.filter((s) => s.deletedAt === null).reverse().sortBy('startAt'), [], []);
   const [openSubject, setOpenSubject] = useState(false);
   const [openSession, setOpenSession] = useState(false);
+  const [editing, setEditing] = useState<any>(null);
   const [name, setName] = useState('');
   const [target, setTarget] = useState('180');
   const [draft, setDraft] = useState({ subjectId: '', minutes: '30', topic: '', date: new Date().toISOString().slice(0, 10) });
@@ -45,6 +46,13 @@ export default function Studies() {
   async function removeSession(id: string) {
     if (!window.confirm('Excluir esta sessão?')) return;
     await softDelete(db.studySessions, id, 'studySession');
+    setEditing(null); setOpenSession(false);
+    notify('Sessão excluída.', 'success');
+  }
+  function openEdit(s: any) {
+    setEditing(s);
+    setDraft({ subjectId: s.subjectId, minutes: String(s.minutes), date: new Date(s.startAt).toISOString().slice(0,10), topic: s.topic ?? '' });
+    setOpenSession(true);
   }
 
   return (
@@ -85,14 +93,14 @@ export default function Studies() {
             <div className="list">{(sessions ?? []).slice(0, 12).map((s) => {
               const subject = (subjects ?? []).find((x) => x.id === s.subjectId);
               return (
-                <div className="list-row" key={s.id}>
+                <div className="list-row" key={s.id} onClick={() => openEdit(s)} style={{cursor:"pointer"}}>
                   <div className="result-icon"><Clock size={14} /></div>
                   <div className="row-main">
                     <div className="row-title">{subject?.name ?? 'Matéria'}</div>
                     <div className="row-sub"><span>{formatDate(new Date(s.startAt).toISOString().slice(0, 10))}</span>{s.topic && <span>· {s.topic}</span>}</div>
                   </div>
                   <span className="mono" style={{ fontSize: 12.5 }}>{formatMinutes(s.minutes)}</span>
-                  <button className="icon-btn" aria-label="Excluir sessão" onClick={() => removeSession(s.id)}><Trash2 size={14} /></button>
+                  <button className="icon-btn" aria-label="Excluir sessão" onClick={(e) => { e.stopPropagation(); removeSession(s.id); }}><Trash2 size={14} /></button>
                 </div>
               );
             })}</div>
@@ -105,7 +113,7 @@ export default function Studies() {
         <Field label="Meta semanal (minutos)"><Input type="number" min={0} value={target} onChange={(e) => setTarget(e.target.value)} /></Field>
       </Modal>
 
-      <Modal open={openSession} onClose={() => setOpenSession(false)} title="Registrar sessão" footer={<><Button variant="ghost" onClick={() => setOpenSession(false)}>Cancelar</Button><Button variant="primary" onClick={saveSession}>Salvar</Button></>}>
+      <Modal open={openSession} onClose={() => setOpenSession(false)} title={editing ? "Editar sessão" : "Registrar sessão"} footer={<div className="spread"><div>{editing && <Button variant="danger" onClick={() => removeSession(editing.id)}>Excluir</Button>}</div><div className="row"><Button variant="ghost" onClick={() => { setOpenSession(false); setEditing(null); }}>Cancelar</Button><Button variant="primary" onClick={saveSession}>Salvar</Button></div></div>}>
         <Field label="Matéria"><Select value={draft.subjectId} onChange={(e) => setDraft({ ...draft, subjectId: e.target.value })}><option value="">Selecione</option>{(subjects ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
         <div className="grid-2">
           <Field label="Data"><Input type="date" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} /></Field>

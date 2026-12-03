@@ -46,7 +46,7 @@ gerado uma única vez (índice único por período) e a análise local roda offl
 é enriquecimento opcional posterior. A UI informa claramente "gerado ao abrir o app". Agendamento
 remoto fica preparado como evolução (Fase 8+), não como promessa.
 
-### C2. "Gratuito" × limites da Groq
+### C2. "Gratuito" × limites da Grok
 
 **Conflito:** o plano gratuito tem cotas e pode mudar.
 **Adaptação:** IA é opcional e degradável. Todo o produto funciona sem IA. O proxy aplica limites,
@@ -135,7 +135,7 @@ em background na v1. Horários silenciosos e deduplicação são obrigatórios.
    permitir en no futuro. Confirma?
 2. **Repositório GitHub:** nome/owner e se o deploy será em `usuario.github.io/personal-os/`.
    Isso define o `base` do Vite. Sem essa informação, uso `base: './'` + `VITE_BASE_PATH` configurável.
-3. **Modelo Groq:** recomendo um modelo instruct rápido para chat/estruturação e um modelo maior
+3. **Modelo Grok:** recomendo um modelo instruct rápido para chat/estruturação e um modelo maior
    apenas para relatórios (configurável no proxy, não no cliente). A escolha final fica no Worker.
 4. **Playwright na Fase 1 ou Fase 10?** Recomendo instalar já na Fase 1 (smoke E2E), para não
    acumular regressões. Custo: download de browsers no CI.

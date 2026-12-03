@@ -22,7 +22,7 @@ Classificação: **P** probabilidade (baixa/média/alta), **I** impacto (baixo/m
 
 | # | Risco | P | I | E | Mitigação | Residual |
 |---|---|---|---|---|---|---|
-| R11 | Groq muda limites/preço e a IA fica indisponível | alta | baixo | médio | IA opcional; produto completo sem ela; estados degradados; provedor trocável no Worker | recurso ausente |
+| R11 | Grok muda limites/preço e a IA fica indisponível | alta | baixo | médio | IA opcional; produto completo sem ela; estados degradados; provedor trocável no Worker | recurso ausente |
 | R12 | Proxy é abusado e esgota a cota | média | médio | médio | rate limit por IP, orçamento diário, CORS, tamanho/tokens limitados | ataque distribuído |
 | R13 | Prompt injection induz operação ruim | média | alto | alto | sem ferramentas, schema rígido, IDs validados, aprovação humana, sem deletes em massa | aprovação imprudente do usuário |
 | R14 | Recomendação é percebida como julgamento pessoal | média | alto | alto | linguagem neutra, evidência numérica, sem inferência psicológica, índice estrutural não humano | interpretação do usuário |

@@ -2,7 +2,7 @@
 
 ## 1. Princípios
 
-1. O produto é **completo sem IA**. IA é um acelerador opcional.
+1. Grok é o provedor externo padrão da experiência de IA. O workspace continua utilizável se o Worker ou a API estiverem indisponíveis.
 2. A IA **propõe**, o usuário **aprova**, o sistema **aplica** de forma transacional e auditável.
 3. A IA nunca recebe o banco inteiro, nunca vê segredos, nunca executa código.
 4. Toda recomendação precisa de **evidência observável**, janela e tamanho de amostra.
@@ -12,7 +12,7 @@
 
 ```ts
 interface AiProvider {
-  id: 'groq' | string;
+  id: 'grok' | string;
   chat(req: AiChatRequest, signal?: AbortSignal): AsyncIterable<AiChunk>;
 }
 
@@ -26,7 +26,7 @@ interface AiChatRequest {
 ```
 
 - O cliente só conhece `AiProvider` e uma URL de proxy configurada.
-- Groq é o primeiro adaptador; trocar de provedor = novo adaptador no Worker + allowlist de modelos.
+- Grok (xAI) é o provedor externo inicial; trocar de provedor exige outro adaptador no Worker.
 - Nenhuma chave, token ou header sensível no bundle. `VITE_AI_PROXY_URL` é pública por natureza.
 
 ## 3. Proxy (Cloudflare Worker)

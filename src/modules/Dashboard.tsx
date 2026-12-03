@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowRight, Check, Flame, Plus, Sparkles } from 'lucide-react';
 import {
   addDays, cx, dateKey, formatDate, formatDateLong, formatMinor, formatMinutes, greeting,
-  startOfWeekKey, weekdayShort,
+  startOfWeekKey,
 } from '../core';
 import { db, type Habit, type Task } from '../db';
 import { createEntity, updateEntity } from '../repo';
@@ -17,6 +17,8 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const notify = useUi((s) => s.notify);
   const [capture, setCapture] = useState('');
+  const [chartPeriod, setChartPeriod] = useState<7 | 30 | 90>(7);
+  const [chartMetric, setChartMetric] = useState<'tasks' | 'study' | 'expenses'>('tasks');
   const today = dateKey();
 
   const tasks = useLiveQuery(() => db.tasks.filter((t) => t.deletedAt === null).toArray(), [], [] as Task[]);
@@ -47,12 +49,32 @@ export default function Dashboard() {
   }));
   const doneToday = habitsToday.filter((h) => h.done).length;
 
-  const chart = Array.from({ length: 7 }, (_, i) => {
-    const key = addDays(today, -6 + i);
-    const count = (tasks ?? []).filter((t) => t.completedAt && dateKey(new Date(t.completedAt)) === key).length;
-    return { key, count };
+  const chart = Array.from({ length: chartPeriod }, (_, i) => {
+    const key = addDays(today, -(chartPeriod - 1) + i);
+    let value = 0;
+    if (chartMetric === 'tasks') {
+      value = (tasks ?? []).filter((task) => task.completedAt && dateKey(new Date(task.completedAt)) === key).length;
+    } else if (chartMetric === 'study') {
+      value = (sessions ?? []).filter((session) => dateKey(new Date(session.startAt)) === key).reduce((sum, session) => sum + session.minutes, 0);
+    } else {
+      value = (transactions ?? []).filter((transaction) => transaction.kind === 'expense' && transaction.dateKey === key).reduce((sum, transaction) => sum + transaction.amountMinor, 0) / 100;
+    }
+    return { key, value };
   });
-  const maxCount = Math.max(1, ...chart.map((c) => c.count));
+  const chartMax = Math.max(1, ...chart.map((point) => point.value));
+  const chartTotal = chart.reduce((sum, point) => sum + point.value, 0);
+  const chartPoints = chart.map((point, index) => ({
+    x: 24 + (index / Math.max(1, chart.length - 1)) * 552,
+    y: 142 - (point.value / chartMax) * 112,
+    ...point,
+  }));
+  const chartLine = chartPoints.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ');
+  const chartArea = `${chartLine} L 576 150 L 24 150 Z`;
+  const chartLabel = chartMetric === 'tasks' ? 'tarefas concluídas' : chartMetric === 'study' ? 'minutos estudados' : 'despesas (R$)';
+  const chartFormattedTotal = chartMetric === 'expenses'
+    ? formatMinor(Math.round(chartTotal * 100))
+    : chartMetric === 'study' ? formatMinutes(chartTotal) : String(chartTotal);
+  const chartTarget = chartMetric === 'tasks' ? '/tasks?new=1' : chartMetric === 'study' ? '/studies' : '/finance';
 
   const activeProjects = (projects ?? []).filter((p) => p.status === 'active').slice(0, 3);
   const projectProgress = (projectId: string) => {
@@ -152,19 +174,53 @@ export default function Dashboard() {
           </Card>
 
           <Card>
-            <div className="spread" style={{ padding: '14px 16px 4px' }}>
-              <SectionHeader title="Ritmo dos últimos 7 dias" hint="tarefas concluídas" />
-            </div>
-            <div style={{ padding: '4px 16px 16px' }}>
-              <div className="chart" aria-hidden>
-                {chart.map((c) => (
-                  <div className={cx('chart-col', c.key === today && 'today')} key={c.key}>
-                    <div className="chart-bar" style={{ height: `${Math.max(4, (c.count / maxCount) * 100)}%` }} />
-                    <span className="chart-label">{weekdayShort(c.key)}</span>
-                  </div>
-                ))}
+            <div style={{ padding: '14px 16px 8px' }}>
+              <div className="spread" style={{ alignItems: 'flex-start', gap: 12 }}>
+                <SectionHeader title="Atividade do workspace" hint="dados reais dos seus registros" />
+                <div className="chart-controls">
+                  <select className="input" aria-label="Métrica do gráfico" value={chartMetric} onChange={(event) => setChartMetric(event.target.value as typeof chartMetric)}>
+                    <option value="tasks">Tarefas</option>
+                    <option value="study">Estudos</option>
+                    <option value="expenses">Despesas</option>
+                  </select>
+                  <select className="input" aria-label="Período do gráfico" value={chartPeriod} onChange={(event) => setChartPeriod(Number(event.target.value) as 7 | 30 | 90)}>
+                    <option value={7}>7 dias</option>
+                    <option value={30}>30 dias</option>
+                    <option value={90}>90 dias</option>
+                  </select>
+                </div>
               </div>
-              <div className="chart-legend"><span>7 dias</span><span>{chart.reduce((s, c) => s + c.count, 0)} conclusões</span></div>
+              <div className="chart-summary"><strong>{chartFormattedTotal}</strong><span>{chartLabel} no período</span></div>
+            </div>
+            <div style={{ padding: '0 14px 14px' }}>
+              {chartTotal === 0 ? (
+                <EmptyState title="Ainda não há atividade neste gráfico" description="Adicione ou atualize registros no módulo correspondente. O gráfico será atualizado automaticamente." action={<Button size="sm" variant="secondary" onClick={() => navigate(chartTarget)}>{chartMetric === 'tasks' ? 'Adicionar tarefa' : chartMetric === 'study' ? 'Registrar estudo' : 'Adicionar lançamento'}</Button>} />
+              ) : (
+                <>
+                  <svg className="chart-svg" viewBox="0 0 600 176" role="img" aria-label={`${chartLabel}: ${chartFormattedTotal} nos últimos ${chartPeriod} dias`}>
+                    <defs>
+                      <linearGradient id="dashboard-chart-fill" x1="0" x2="0" y1="0" y2="1">
+                        <stop offset="0%" stopColor="var(--accent)" stopOpacity=".25" />
+                        <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+                      </linearGradient>
+                    </defs>
+                    {[30, 86, 142].map((y) => <line key={y} x1="24" x2="576" y1={y} y2={y} className="chart-grid-line" />)}
+                    <path d={chartArea} className="chart-area-fill" />
+                    <path d={chartLine} className="chart-line" />
+                    {chartPoints.filter((_, index) => chartPeriod === 7 || index % (chartPeriod === 30 ? 5 : 15) === 0 || index === chartPoints.length - 1).map((point) => (
+                      <circle key={point.key} cx={point.x} cy={point.y} r="3.5" className="chart-point">
+                        <title>{formatDate(point.key)}: {point.value}</title>
+                      </circle>
+                    ))}
+                    <text x="24" y="168" className="chart-axis-label">{formatDate(chart[0]?.key)}</text>
+                    <text x="576" y="168" textAnchor="end" className="chart-axis-label">Hoje</text>
+                  </svg>
+                  <div className="spread">
+                    <span className="tiny">Últimos {chartPeriod} dias · atualização automática</span>
+                    <button className="chart-source-link" onClick={() => navigate(chartTarget)}>Adicionar ou editar dados ↗</button>
+                  </div>
+                </>
+              )}
             </div>
           </Card>
 

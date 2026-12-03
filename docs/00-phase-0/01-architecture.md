@@ -51,7 +51,7 @@ personal-os/
 │  └─ ai-proxy/                  # Cloudflare Worker (deploy separado)
 │     ├─ src/index.ts
 │     ├─ src/limits.ts
-│     ├─ src/providers/groq.ts
+│     ├─ src/providers/grok.ts
 │     ├─ src/schema.ts
 │     └─ wrangler.toml
 ├─ src/

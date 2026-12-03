@@ -2,23 +2,23 @@
 
 Workspace pessoal **local-first** para organizar, executar e evoluir — inspirado em Notion, Obsidian e Linear, com identidade própria.
 
-> **Status:** MVP implementado (v1.0.0) — app funcional, build/test passando, pronto para deploy estático.
+> **Status:** MVP em evolução — esta entrega inclui ajustes de IA, áreas, gráficos e tour demonstrativo; valide build e testes no ambiente de desenvolvimento antes do deploy.
 
 ## O que está implementado
 
-- **Dashboard**: visão do dia, captura rápida, métricas, ritmo semanal, hábitos e projetos ativos.
+- **Dashboard**: visão do dia, captura rápida, métricas e gráfico interativo de tarefas, estudos ou despesas em períodos de 7, 30 e 90 dias.
 - **Páginas / Editor**: páginas por área, blocos (texto, título, checklist, destaque, citação, código, divisor), autosave local.
 - **Databases**: databases simples com propriedades e registros.
 - **Tarefas**: inbox/hoje/abertas/concluídas, filtros, prioridade, prazo, projeto/área, edição rápida.
-- **Projetos / Metas / Hábitos**: CRUD local, progresso por tarefas/manual, streaks e check-ins semanais.
+- **Áreas / Projetos / Metas / Hábitos**: CRUD local para áreas e registros, arquivamento reversível, progresso por tarefas/manual e check-ins.
 - **Calendário**: grade mensal, eventos e prazos de tarefas.
 - **Finanças**: contas, categorias, lançamentos, saldo/entradas/saídas, visão por categoria.
 - **Estudos**: matérias, metas semanais e sessões registradas.
 - **Conhecimento**: busca local por páginas, tarefas, projetos e metas.
 - **Inteligência adaptativa**: relatório semanal local determinístico, achados com evidência, recomendações aprováveis, índice de organização.
-- **Assistente IA opcional**: modo local sem proxy; com proxy configurado, envia contexto mínimo. Sem segredo no frontend.
-- **Configurações**: backup/export/import JSON, reset local, flags de observador/relatórios, URL de proxy IA.
-- **Persistência**: IndexedDB via Dexie, seed inicial, change log básico, soft delete em entidades principais.
+- **Assistente IA**: Grok (xAI) como provedor externo padrão via Cloudflare Worker, Brain configurável e contexto limitado por solicitação.
+- **Configurações**: backup/export/import JSON, reset local, flags de observador/relatórios, URL do Worker e edição do Brain do Grok.
+- **Persistência**: IndexedDB via Dexie, workspace realmente vazio por padrão; dados de demonstração isolados ao tour e removidos ao sair, restaurando o estado anterior.
 
 ## Stack
 
@@ -40,7 +40,7 @@ npm.cmd run dev
 Build de produção:
 
 ```powershell
-npm.cmd run typecheck
+npm.cmd run typecheck:all
 npm.cmd run test
 npm.cmd run build
 npm.cmd run preview
@@ -65,15 +65,15 @@ npm.cmd run build
 - Dados ficam no **IndexedDB do navegador**. Sem conta, sem backend obrigatório.
 - Use **Configurações > Dados & backup** para exportar JSON regularmente.
 - Storage de navegador pode ser limpo; backup é responsabilidade do usuário.
-- IA externa é **opcional** e deve passar por proxy (Cloudflare Worker/outro) com segredo fora do frontend.
+- Grok externo é o provedor padrão da IA. O chat exige um Worker publicado e configurado; a chave fica somente no secret do Worker.
 
 ## Limitações honestas
 
 - **GitHub Pages é estático**: sem sync em background real, sem push com app fechado, sem segredos server-side no frontend.
-- **IA**: o modo padrão é local. IA externa depende de proxy configurado pelo usuário.
+- **IA**: o provedor padrão é Grok externo. É necessário publicar/configurar o Worker e informar sua URL; sem ele, o chat informa que a integração não está configurada.
 - **Sync multi-dispositivo**: não implementado (modelo preparado com IDs/rev/change log básico, mas sem transporte/conflict UI completa).
 - **Colaboração real-time / PWA offline completo / automações avançadas**: não implementados no MVP.
-- **Testes E2E Playwright**: não incluídos nesta entrega; há testes unitários/smoke (Vitest).
+- **Testes E2E Playwright**: ainda não incluídos nesta base.
 
 ## Estrutura
 
@@ -95,3 +95,10 @@ personal-os/
 ## Licença
 
 Uso pessoal / projeto de portfólio. Adapte conforme necessário.
+
+
+## IA externa (Grok)
+
+O Personal OS usa Grok (xAI) como provedor externo padrão. O frontend não contém chave de API. Configure e publique o Worker em `workers/grok-proxy/` seguindo `workers/grok-proxy/README.md`, defina `GROK_API_KEY` como secret, `GROK_MODEL` e `ALLOWED_ORIGINS`, e então informe a URL em Configurações > IA ou defina `VITE_GROK_PROXY_URL` no build.
+
+O Brain padrão está em `src/seed.ts` e pode ser personalizado nas configurações. As respostas da IA são consultivas; operações que alterem o workspace continuam exigindo prévia, validação e aprovação explícita.

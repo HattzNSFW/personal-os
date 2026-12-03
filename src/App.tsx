@@ -2,15 +2,14 @@ import { useEffect, useState } from 'react';
 import { HashRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  BookOpen, Boxes, BrainCircuit, CalendarDays, CheckCircle2, ChevronRight, Command, FileText,
+  BookOpen, Boxes, BrainCircuit, CalendarDays, CheckCircle2, ChevronRight, Command, FileText, Layers,
   Goal, GraduationCap, LayoutDashboard, ListTodo, Menu, Plus, Search, Settings, Sparkles, Target,
   Wallet, X, Zap,
 } from 'lucide-react';
 import { cx, dateKey } from './core';
 import { db } from './db';
-import { ensureSeed } from './seed';
-import { ensureWeeklyReport } from './lib/intelligence';
-import { getSetting, recordUsage, setSetting } from './repo';
+import { ensureSeed, finishTourDemo, startTourDemo } from './seed';
+import { getSetting, recordUsage } from './repo';
 import { useUi } from './store';
 import { DynIcon, IconButton } from './ui';
 import Dashboard from './modules/Dashboard';
@@ -28,6 +27,7 @@ import Knowledge from './modules/Knowledge';
 import Intelligence from './modules/Intelligence';
 import AiPage from './modules/AiPage';
 import SettingsPage from './modules/SettingsPage';
+import AreasPage from './modules/AreasPage';
 
 const nav = [
   { group: 'Visão geral', items: [{ to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true }] },
@@ -37,6 +37,7 @@ const nav = [
       { to: '/pages', label: 'Páginas', icon: FileText },
       { to: '/databases', label: 'Databases', icon: Boxes },
       { to: '/knowledge', label: 'Conhecimento', icon: BookOpen },
+      { to: '/areas', label: 'Áreas', icon: Layers },
     ],
   },
   {
@@ -67,7 +68,7 @@ const nav = [
 ];
 
 const routeTitles: Record<string, string> = {
-  '': 'Dashboard', pages: 'Páginas', databases: 'Databases', tasks: 'Tarefas', projects: 'Projetos',
+  '': 'Dashboard', pages: 'Páginas', databases: 'Databases', areas: 'Áreas', tasks: 'Tarefas', projects: 'Projetos',
   goals: 'Metas', habits: 'Hábitos', calendar: 'Calendário', finance: 'Finanças', studies: 'Estudos',
   knowledge: 'Conhecimento', intelligence: 'Inteligência', ai: 'Assistente IA', settings: 'Configurações',
 };
@@ -111,19 +112,22 @@ const tourSteps: TourStep[] = [
   { to: '/finance', selector: '[data-tour="finance"]', title: 'Finanças', body: 'Controle contas, categorias e lançamentos. Começa zerado para você preencher com seus dados.', placement: 'bottom' },
   { to: '/studies', selector: '[data-tour="studies"]', title: 'Estudos', body: 'Organize matérias, metas de minutos e sessões de estudo.', placement: 'bottom' },
   { to: '/knowledge', selector: '[data-tour="knowledge"]', title: 'Conhecimento', body: 'Busque em páginas, tarefas, projetos e metas a partir de um só lugar.', placement: 'bottom' },
+  { to: '/areas', selector: '[data-tour="areas"]', title: 'Áreas', body: 'Crie seus próprios contextos e vincule páginas, projetos, metas, tarefas e hábitos. O workspace começa sem áreas predefinidas.', placement: 'bottom' },
   { to: '/intelligence', selector: '[data-tour="intelligence"]', title: 'Inteligência', body: 'Relatórios semanais locais, achados e recomendações baseados no seu uso — com privacidade.', placement: 'bottom' },
-  { to: '/ai', selector: '[data-tour="ai"]', title: 'Assistente IA', body: 'Modo local por padrão. Para IA externa, configure um proxy seguro nas Configurações — sem segredo no frontend.', placement: 'bottom' },
+  { to: '/ai', selector: '[data-tour="ai"]', title: 'Assistente IA', body: 'Grok é o provedor externo padrão. O Brain orienta como analisar e trabalhar; as alterações sempre dependem da sua aprovação.', placement: 'bottom' },
   { to: '/settings', selector: '[data-tour="settings"]', title: 'Configurações', body: 'Backup/import, reset, observador, relatórios e integrações. Seus dados ficam neste dispositivo.', placement: 'bottom' },
 ];
 
 function Tour() {
   const open = useUi((s) => s.tourOpen);
   const close = useUi((s) => s.closeTour);
+  const notify = useUi((s) => s.notify);
   const navigate = useNavigate();
   const location = useLocation();
   const [step, setStep] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => { if (open) { setStep(0); setReady(false); } }, [open]);
 
@@ -161,11 +165,22 @@ function Tour() {
 
   if (!open) return null;
   const current = tourSteps[step];
-  const last = step === tourSteps.length - 1; if (!current) return null;
+  const last = step === tourSteps.length - 1;
+  if (!current) return null;
 
-  async function finish() {
-    await setSetting('tourCompleted', true).catch(() => undefined);
-    close();
+  async function finish(completed: boolean) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await finishTourDemo();
+      close();
+      navigate('/');
+      notify(completed ? 'Tour concluído. Dados demonstrativos removidos e workspace anterior restaurado.' : 'Tour encerrado. Dados demonstrativos removidos e workspace anterior restaurado.', 'success');
+    } catch {
+      notify('Não foi possível restaurar o workspace limpo.', 'error');
+    } finally {
+      setBusy(false);
+    }
   }
 
   const pad = 10;
@@ -203,7 +218,7 @@ function Tour() {
 
   return (
     <div className="tour-layer" aria-live="polite">
-      <div className="tour-mask" onClick={() => void finish()} />
+      <div className="tour-mask" onClick={() => void finish(false)} />
       {spotlight && <div className={cx('tour-spotlight', ready && 'ready')} style={{ top: spotlight.top, left: spotlight.left, width: spotlight.width, height: spotlight.height }} />}
       <div className={cx('tour-card card', ready && 'ready')} style={{ top: cardTop, left: cardLeft, width: cardW }} role="dialog" aria-modal="true" aria-label="Tour do Personal OS">
         <div className="tour-progress"><span style={{ width: `${((step + 1) / tourSteps.length) * 100}%` }} /></div>
@@ -211,14 +226,15 @@ function Tour() {
         <div className="eyebrow">Tour guiado</div>
         <h2 className="tour-title">{current?.title}</h2>
         <p className="tour-body">{current?.body}</p>
+        <p className="tiny" style={{ marginTop: 10 }}>Exemplos aparecem apenas durante o tour. Ao concluir ou pular, eles são removidos e seu workspace anterior é restaurado.</p>
         <div className="tour-actions">
-          <button className="btn btn-ghost btn-sm" onClick={() => void finish()}>Pular</button>
+          <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => void finish(false)}>Pular</button>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn btn-secondary btn-sm" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0}>Anterior</button>
+            <button className="btn btn-secondary btn-sm" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0 || busy}>Anterior</button>
             {last ? (
-              <button className="btn btn-primary btn-sm" onClick={() => void finish()}>Concluir</button>
+              <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => void finish(true)}>{busy ? 'Restaurando…' : 'Concluir'}</button>
             ) : (
-              <button className="btn btn-primary btn-sm" onClick={() => setStep((s) => Math.min(tourSteps.length - 1, s + 1))}>Próximo</button>
+              <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => setStep((s) => Math.min(tourSteps.length - 1, s + 1))}>Próximo</button>
             )}
           </div>
         </div>
@@ -309,12 +325,21 @@ function Shell() {
   useEffect(() => {
     let cancelled = false;
     ensureSeed()
-      .then(() => ensureWeeklyReport())
-      .then(async () => {
-        if (cancelled) return;
-        setReady(true);
+      .then(() => getSetting<boolean>('tourDemoActive', false))
+      .then(async (demoActive) => {
+        if (demoActive) await finishTourDemo(); // restore the pre-tour workspace if the tab was closed
+        if (!cancelled) setReady(true);
         const done = await getSetting<boolean>('tourCompleted', false).catch(() => false);
-        if (!done && !cancelled) window.setTimeout(() => useUi.getState().openTour(), 350);
+        if (!done && !cancelled) {
+          window.setTimeout(async () => {
+            try {
+              await startTourDemo();
+              useUi.getState().openTour();
+            } catch {
+              useUi.getState().notify('Não foi possível iniciar o tour de exemplo.', 'error');
+            }
+          }, 350);
+        }
       })
       .catch((err: unknown) => { if (!cancelled) setBootError(err instanceof Error ? err.message : 'Falha ao abrir o banco local.'); });
     return () => { cancelled = true; };
@@ -420,6 +445,7 @@ function Shell() {
             <Route path="/pages" element={<Pages />} />
             <Route path="/pages/:pageId" element={<PageEditor />} />
             <Route path="/databases" element={<Databases />} />
+            <Route path="/areas" element={<AreasPage />} />
             <Route path="/tasks" element={<Tasks />} />
             <Route path="/projects" element={<Projects />} />
             <Route path="/goals" element={<Goals />} />

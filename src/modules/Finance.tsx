@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Plus, Trash2 } from 'lucide-react';
 import { cx, dateKey, formatDate, formatMinor, parseMinor } from '../core';
 import { db, type FinanceAccount, type FinanceTransaction } from '../db';
-import { createEntity, softDelete } from '../repo';
+import { createEntity, softDelete, updateEntity } from '../repo';
 import { useUi } from '../store';
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Progress, SearchBox, Select, Tabs } from '../ui';
 
@@ -15,6 +15,7 @@ export default function Finance() {
   const [tab, setTab] = useState<'overview' | 'transactions'>('overview');
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<FinanceTransaction | null>(null);
   const [draft, setDraft] = useState<Draft>(empty());
   const [accOpen, setAccOpen] = useState(false);
   const [accName, setAccName] = useState('');
@@ -46,19 +47,29 @@ export default function Finance() {
   const filtered = (txs ?? []).filter((t) => !query.trim() || t.description.toLowerCase().includes(query.toLowerCase()));
 
   function openCreate() {
+    setEditing(null);
     setDraft(empty((accounts ?? [])[0]?.id ?? ''));
+    setOpen(true);
+  }
+  function openEdit(t: FinanceTransaction) {
+    setEditing(t);
+    setDraft({ description: t.description, kind: (t.kind === 'income' ? 'income' : 'expense') as 'income'|'expense', amount: (t.amountMinor/100).toFixed(2).replace('.',','), dateKey: t.dateKey, accountId: t.accountId, categoryId: t.categoryId ?? '' });
     setOpen(true);
   }
 
   async function save() {
     const amountMinor = parseMinor(draft.amount);
-    if (!draft.description.trim() || amountMinor <= 0 || !draft.accountId) return;
-    await createEntity(db.financeTransactions, {
-      accountId: draft.accountId, categoryId: draft.categoryId || null, kind: draft.kind,
-      amountMinor, currency: 'BRL', dateKey: draft.dateKey, description: draft.description.trim(), tags: [],
-    }, 'financeTransaction');
+    if (!draft.description.trim() || amountMinor === null || amountMinor <= 0 || !draft.accountId) { notify('Preencha descrição, valor e conta.', 'error'); return; }
+    const payload = { accountId: draft.accountId, categoryId: draft.categoryId, kind: draft.kind, amountMinor, currency: 'BRL', dateKey: draft.dateKey, description: draft.description.trim(), tags: [] as string[] };
+    if (editing) { await updateEntity(db.financeTransactions, editing.id, payload, 'financeTransaction'); notify('Lançamento atualizado.', 'success'); }
+    else { await createEntity(db.financeTransactions, payload, 'financeTransaction'); notify('Lançamento registrado.', 'success'); }
     setOpen(false);
-    notify('Lançamento registrado.', 'success');
+  }
+  async function removeTx(t: FinanceTransaction) {
+    if (!window.confirm('Excluir lançamento "' + t.description + '"?')) return;
+    await softDelete(db.financeTransactions, t.id, 'financeTransaction');
+    setOpen(false);
+    notify('Lançamento excluído.', 'success');
   }
 
   async function remove(tx: FinanceTransaction) {
@@ -123,13 +134,13 @@ export default function Finance() {
                 const cat = (categories ?? []).find((c) => c.id === t.categoryId);
                 const acc = (accounts ?? []).find((a) => a.id === t.accountId);
                 return (
-                  <tr key={t.id}>
+                  <tr key={t.id} className="row-click" onClick={() => openEdit(t)}>
                     <td className="tiny">{formatDate(t.dateKey)}</td>
                     <td><div className="cell-main">{t.description}</div></td>
                     <td><Badge tone={t.kind === 'income' ? 'green' : 'neutral'}>{cat?.name ?? t.kind}</Badge></td>
                     <td className="tiny">{acc?.name ?? '—'}</td>
                     <td style={{ textAlign: 'right' }} className={cx('mono', t.kind === 'income' ? 'money-pos' : 'money-neg')}>{t.kind === 'income' ? '+' : '-'}{formatMinor(t.amountMinor)}</td>
-                    <td><button className="icon-btn" aria-label="Excluir lançamento" onClick={() => remove(t)}><Trash2 size={14} /></button></td>
+                    <td><button className="icon-btn" aria-label="Excluir lançamento" onClick={(e) => { e.stopPropagation(); remove(t); }}><Trash2 size={14} /></button></td>
                   </tr>
                 );
               })}
@@ -138,7 +149,7 @@ export default function Finance() {
         </Card>
       )}
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Novo lançamento" footer={<><Button variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button><Button variant="primary" onClick={save}>Salvar</Button></>}>
+      <Modal open={open} onClose={() => setOpen(false)} title={editing ? 'Editar lançamento' : 'Novo lançamento'} footer={<div className="spread"><div>{editing && <Button variant="danger" icon={<Trash2 size={14} />} onClick={() => removeTx(editing)}>Excluir</Button>}</div><div className="row"><Button variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button><Button variant="primary" onClick={save}>{editing ? 'Salvar' : 'Registrar'}</Button></div></div>}>
         <Field label="Descrição"><Input value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} placeholder="Ex.: Mercado" autoFocus /></Field>
         <div className="grid-2">
           <Field label="Tipo"><Select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as 'income' | 'expense' })}><option value="expense">Saída</option><option value="income">Entrada</option></Select></Field>

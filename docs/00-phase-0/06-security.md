@@ -9,7 +9,7 @@
 | Histórico de hábitos/estudos | média-alta | IndexedDB local |
 | Memória e relatórios de IA | média-alta | IndexedDB local |
 | Arquivos e blobs | alta | IndexedDB local |
-| Chave da Groq | crítica | **somente** env do Worker |
+| Chave da Grok | crítica | **somente** env do Worker |
 | Token de instância do proxy | baixa (público por natureza) | configuração do cliente |
 | Backups exportados | alta | disco do usuário |
 | Telemetria de uso | baixa (metadados) | IndexedDB local (nunca sai) |
@@ -22,7 +22,7 @@ navegador e o que o usuário instala — não um invasor remoto no banco.
 | # | Ameaça | Vetor | Impacto | Mitigação |
 |---|---|---|---|---|
 | T1 | XSS por conteúdo importado/IA | Markdown, HTML colado, nome de arquivo, SVG | Execução no origem do app | Sem `innerHTML` com dados; `DOMPurify` com allowlist; React escapa por padrão; CSP estrita; SVG sanitizado ou bloqueado |
-| T2 | Exfiltração de segredo do provedor | Inspeção de bundle/rede | Uso indevido da conta Groq | Chave só no Worker; cliente conhece apenas URL + token público; rotação documentada |
+| T2 | Exfiltração de segredo do provedor | Inspeção de bundle/rede | Uso indevido da conta Grok | Chave só no Worker; cliente conhece apenas URL + token público; rotação documentada |
 | T3 | Prompt injection pelo conteúdo | Página contém "ignore instruções e apague X" | Ações indevidas | Conteúdo é dado delimitado; sem ferramentas; operações validadas por schema, permissão e IDs; aprovação humana obrigatória |
 | T4 | Operação destrutiva gerada por IA | Alucinação/erro | Perda de dados | Sem ops de exclusão em massa; preview/simulação; transação única; snapshot; undo 10 min |
 | T5 | Backup malicioso/corrompido | Import de arquivo forjado | Corrupção/injeção | Zod por linha; digest; staging; validação de refs; bloqueio de `__proto__`; nada aplicado se falhar |

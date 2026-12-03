@@ -3,6 +3,7 @@ import { Download, RotateCcw, Save, Trash2, Upload } from 'lucide-react';
 import { downloadText, now } from '../core';
 import { db } from '../db';
 import { getSetting, setSetting } from '../repo';
+import { GROK_BRAIN, startTourDemo } from '../seed';
 import { useUi } from '../store';
 import { Button, Card, Field, Input, PageHeader, Toggle } from '../ui';
 
@@ -18,7 +19,8 @@ export default function SettingsPage() {
   const notify = useUi((s) => s.notify);
   const [tab, setTab] = useState<Tab>('workspace');
   const [workspaceName, setWorkspaceName] = useState('Meu Personal OS');
-  const [proxyUrl, setProxyUrl] = useState('');
+  const [proxyUrl, setProxyUrl] = useState(import.meta.env.VITE_GROK_PROXY_URL ?? '');
+  const [aiBrain, setAiBrain] = useState('');
   const [observerEnabled, setObserverEnabled] = useState(true);
   const [reportsEnabled, setReportsEnabled] = useState(true);
   const [lastBackupAt, setLastBackupAt] = useState(0);
@@ -26,7 +28,8 @@ export default function SettingsPage() {
 
   useEffect(() => {
     getSetting<string>('workspaceName', 'Meu Personal OS').then(setWorkspaceName).catch(() => undefined);
-    getSetting<string>('aiProxyUrl', '').then(setProxyUrl).catch(() => undefined);
+    getSetting<string>('aiProxyUrl', import.meta.env.VITE_GROK_PROXY_URL ?? '').then((value) => setProxyUrl(value || import.meta.env.VITE_GROK_PROXY_URL || '')).catch(() => undefined);
+    getSetting<string>('aiBrain', GROK_BRAIN).then((value) => setAiBrain(value || GROK_BRAIN)).catch(() => undefined);
     getSetting<boolean>('observerEnabled', true).then(setObserverEnabled).catch(() => undefined);
     getSetting<boolean>('reportsEnabled', true).then(setReportsEnabled).catch(() => undefined);
     getSetting<number>('lastBackupAt', 0).then(setLastBackupAt).catch(() => undefined);
@@ -41,6 +44,8 @@ export default function SettingsPage() {
 
   async function saveAi() {
     await setSetting('aiProxyUrl', proxyUrl.trim());
+    await setSetting('aiProvider', 'grok');
+    await setSetting('aiBrain', aiBrain.trim());
     notify('Configurações de IA salvas.', 'success');
   }
 
@@ -114,8 +119,8 @@ export default function SettingsPage() {
                 <Toggle checked={reportsEnabled} onChange={setReportsEnabled} label="Relatórios semanais" />
               </div>
               <div className="setting-row">
-                <div><h3>Tour guiado</h3><p>Revê a apresentação das áreas e funções principais do Personal OS.</p></div>
-                <Button variant="secondary" onClick={() => useUi.getState().openTour()}>Iniciar tour</Button>
+                <div><h3>Tour guiado</h3><p>Abre o tour com dados de exemplo isolados. Ao concluir ou pular, os exemplos são removidos e seus dados anteriores são restaurados.</p></div>
+                <Button variant="secondary" onClick={async () => { await startTourDemo(); useUi.getState().openTour(); }}>Iniciar tour</Button>
               </div>
               <div className="row"><Button variant="primary" icon={<Save size={14} />} onClick={async () => { await saveWorkspace(); await saveFlags(); }}>Salvar</Button></div>
             </Card>
@@ -123,12 +128,15 @@ export default function SettingsPage() {
 
           {tab === 'ai' && (
             <Card className="settings-card">
-              <h2>IA opcional</h2>
-              <p className="tiny">A IA nunca é obrigatória. Se você configurar um proxy, o app pode enviar contexto mínimo para gerar respostas. O segredo da API deve ficar no proxy, nunca no frontend.</p>
-              <Field label="URL do proxy de IA" hint="Ex.: https://seu-worker.exemplo.com/ai. Deixe vazio para usar apenas o modo local.">
-                <Input value={proxyUrl} onChange={(e) => setProxyUrl(e.target.value)} placeholder="https://..." />
+              <h2>Grok (IA externa)</h2>
+              <p className="tiny">Grok vem como provider padrão. A chave da API <strong>nunca</strong> fica no frontend: configure <code>GROK_API_KEY</code> como secret no Cloudflare Worker. O app envia somente a mensagem e um resumo contextual limitado quando você pressiona Enviar. O modelo e a chave são definidos no Worker.</p>
+              <Field label="URL do proxy Grok" hint="Endpoint do seu proxy seguro. O proxy deve injetar a chave do Grok no servidor.">
+                <Input value={proxyUrl} onChange={(e) => setProxyUrl(e.target.value)} placeholder="https://seu-worker.exemplo.workers.dev" />
               </Field>
-              <div className="ai-note">Contrato esperado: POST JSON <code>{`{ prompt, context }`}</code> e resposta <code>{`{ text: "..." }`}</code>.</div>
+              <Field label="Brain do Grok (instruções do sistema)" hint="Define como o Grok deve agir dentro do Personal OS. Enviado como system/instrução ao proxy.">
+                <textarea className="input textarea" style={{ minHeight: 180 }} value={aiBrain} onChange={(e) => setAiBrain(e.target.value)} />
+              </Field>
+              <div className="ai-note">Contrato do Worker: recebe <code>{`{ prompt, context, system, messages }`}</code> e responde <code>{`{ text }`}</code> (ou formato OpenAI-compatible). Nunca exponha <code>GROK_API_KEY</code> no cliente.</div>
               <div className="row"><Button variant="primary" icon={<Save size={14} />} onClick={saveAi}>Salvar IA</Button></div>
             </Card>
           )}

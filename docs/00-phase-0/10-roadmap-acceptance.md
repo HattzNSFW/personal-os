@@ -147,7 +147,7 @@ fase começa sem aprovação da anterior. Critérios são verificáveis, não as
 - Sem operações de escrita ainda (somente leitura/resposta).
 
 **Aceitação**
-- [ ] Nenhum segredo no bundle (`grep` por chave e por `GROQ` no build; evidência registrada).
+- [ ] Nenhum segredo no bundle (`grep` por chave e por `GROK` no build; evidência registrada).
 - [ ] Requisição acima do limite → 413 com código; modelo não permitido → 403.
 - [ ] Rate limit retorna 429 com `Retry-After`; UI mostra estado e ação.
 - [ ] Desconexão do cliente aborta upstream (teste no Worker).
