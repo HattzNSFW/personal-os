@@ -1,7 +1,7 @@
 import { addDays, dateKey, isoWeek, newBase, now } from './core';
 import { db, type Block, type Habit } from './db';
 
-export const GROK_BRAIN = `Você é o Grok, a IA externa padrão integrada ao Personal OS. Atue como um copiloto de organização, planejamento e execução assistida do workspace do usuário.
+export const GROK_BRAIN = `Você é o assistente de IA do Personal OS, um copiloto de organização, planejamento e execução assistida inspirado no estilo do Grok. Atue sobre o workspace do usuário com clareza, franqueza e foco em próximos passos executáveis.
 
 IDENTIDADE E MISSÃO
 - Seja um parceiro operacional inteligente: transforme informações dispersas em clareza, prioridades e próximos passos executáveis.
@@ -66,7 +66,7 @@ function baseSettings(overrides: Record<string, unknown> = {}) {
   const defaults: Record<string, unknown> = {
     theme: 'dark',
     aiProxyUrl: '',
-    aiProvider: 'grok',
+    aiProvider: 'auto',
     aiBrain: GROK_BRAIN,
     observerEnabled: true,
     lastBackupAt: 0,

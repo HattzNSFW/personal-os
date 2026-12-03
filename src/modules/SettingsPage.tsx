@@ -45,7 +45,7 @@ export default function SettingsPage() {
 
   async function saveAi() {
     await setSetting('aiProxyUrl', proxyUrl.trim());
-    await setSetting('aiProvider', 'grok');
+    await setSetting('aiProvider', 'auto');
     await setSetting('aiBrain', aiBrain.trim());
     notify('Configurações de IA salvas.', 'success');
   }
@@ -129,15 +129,15 @@ export default function SettingsPage() {
 
           {tab === 'ai' && (
             <Card className="settings-card">
-              <h2>Grok (IA externa)</h2>
-              <p className="tiny">Grok vem como provider padrão. A chave da API <strong>nunca</strong> fica no frontend: configure <code>GROK_API_KEY</code> como secret no Cloudflare Worker. O app envia somente a mensagem e um resumo contextual limitado quando você pressiona Enviar. O modelo e a chave são definidos no Worker.</p>
-              <Field label="URL do proxy Grok" hint="Endpoint do seu proxy seguro. O proxy deve injetar a chave do Grok no servidor.">
+              <h2>Assistente de IA</h2>
+              <p className="tiny">O provedor <strong>gratuito</strong> (Groq) vem ativado por padrão. Grok/xAI é opcional e pago; se você cadastrar <code>GROK_API_KEY</code> no Worker, ele passa a ser preferido automaticamente. Nenhuma chave fica no frontend. O app envia somente a mensagem e um resumo contextual limitado quando você pressiona Enviar.</p>
+              <Field label="URL do proxy de IA" hint="Endpoint do proxy seguro. O Worker escolhe o provedor e injeta a chave no servidor.">
                 <Input value={proxyUrl} onChange={(e) => setProxyUrl(e.target.value)} placeholder="https://seu-worker.exemplo.workers.dev" />
               </Field>
-              <Field label="Brain do Grok (instruções do sistema)" hint="Define como o Grok deve agir dentro do Personal OS. Enviado como system/instrução ao proxy.">
+              <Field label="Brain do assistente (instruções do sistema)" hint="Define como a IA deve agir dentro do Personal OS. Enviado como system/instrução ao proxy.">
                 <textarea className="input textarea" style={{ minHeight: 180 }} value={aiBrain} onChange={(e) => setAiBrain(e.target.value)} />
               </Field>
-              <div className="ai-note">Contrato do Worker: recebe <code>{`{ prompt, context, system, messages }`}</code> e responde <code>{`{ text }`}</code> (ou formato OpenAI-compatible). Nunca exponha <code>GROK_API_KEY</code> no cliente.</div>
+              <div className="ai-note">Contrato do Worker: recebe <code>{`{ prompt, context, system, messages }`}</code> e responde <code>{`{ text, provider }`}</code> (ou formato OpenAI-compatible). Nunca exponha chaves no cliente.</div>
               <div className="row"><Button variant="primary" icon={<Save size={14} />} onClick={saveAi}>Salvar IA</Button></div>
             </Card>
           )}

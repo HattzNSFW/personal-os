@@ -15,9 +15,9 @@ export default function AiPage() {
   const notify = useUi((s) => s.notify);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [messages, setMessages] = useState<ChatMsg[]>(() => [{ role: 'system', content: 'Grok é o provedor externo padrão. Sua mensagem e um resumo limitado do workspace são enviados somente quando você pressiona Enviar; nenhuma chave é armazenada no navegador.', at: Date.now() }]);
+  const [messages, setMessages] = useState<ChatMsg[]>(() => [{ role: 'system', content: 'Assistente de IA com Brain personalizável. O provedor gratuito (Groq) é usado por padrão; sua mensagem e um resumo limitado do workspace só são enviados quando você pressiona Enviar. Nenhuma chave fica no navegador.', at: Date.now() }]);
   const [proxyUrl, setProxyUrl] = useState(DEFAULT_GROK_PROXY_URL);
-  const [provider, setProvider] = useState<'xai' | 'fallback' | null>(null);
+  const [provider, setProvider] = useState<'xai' | 'groq' | 'openai' | null>(null);
   const [brain, setBrain] = useState(GROK_BRAIN);
   const scrollRef = useRef<HTMLDivElement>(null);
   const tasks = useLiveQuery(() => db.tasks.filter((t) => t.deletedAt === null).toArray(), [], []);
@@ -41,7 +41,7 @@ export default function AiPage() {
     setBusy(true);
     try {
       if (!proxyUrl.trim()) {
-        throw new Error('O provedor Grok está selecionado, mas falta configurar a URL do Cloudflare Worker em Configurações > IA. A chave permanece somente no Worker.');
+        throw new Error('Falta configurar a URL do proxy de IA em Configurações > IA. A chave permanece somente no Worker.');
       }
       const openTasks = (tasks ?? []).filter((task) => !['done', 'cancelled'].includes(task.status));
       const activeProjects = (projects ?? []).filter((project) => project.status === 'active');
@@ -76,10 +76,10 @@ export default function AiPage() {
       const data = await res.json() as any;
       const answer = data?.text ?? data?.message ?? data?.content ?? data?.choices?.[0]?.message?.content ?? data?.output_text;
       if (typeof answer !== 'string' || !answer.trim()) throw new Error('O Worker retornou uma resposta vazia ou em formato desconhecido.');
-      setProvider(data?.provider === 'xai' ? 'xai' : data?.provider === 'fallback' ? 'fallback' : null);
+      setProvider(data?.provider === 'xai' ? 'xai' : data?.provider === 'groq' ? 'groq' : data?.provider === 'openai' ? 'openai' : null);
       setMessages((m) => [...m, { role: 'assistant', content: answer, at: now() }]);
     } catch (err) {
-      setMessages((m) => [...m, { role: 'assistant', content: `Não consegui usar o Grok externo: ${err instanceof Error ? err.message : 'erro desconhecido'}. Verifique a URL e a configuração do Worker.`, at: now() }]);
+      setMessages((m) => [...m, { role: 'assistant', content: `Não consegui usar a IA externa: ${err instanceof Error ? err.message : 'erro desconhecido'}. Verifique a URL e a configuração do Worker.`, at: now() }]);
     } finally {
       setBusy(false);
     }
@@ -92,17 +92,19 @@ export default function AiPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Sistema" title="Grok (IA)" subtitle="Grok externo é o provedor padrão. Mensagem e contexto resumido só são enviados quando você pressiona Enviar; o segredo fica no Worker." actions={<Button variant="ghost" icon={<Trash2 size={14} />} onClick={clear}>Limpar</Button>} dataTour="ai" />
+      <PageHeader eyebrow="Sistema" title="Assistente de IA" subtitle="Provedor gratuito por padrão. O Brain define como a IA age; mensagem e contexto resumido só são enviados quando você pressiona Enviar. O segredo fica no Worker." actions={<Button variant="ghost" icon={<Trash2 size={14} />} onClick={clear}>Limpar</Button>} dataTour="ai" />
 
       <div className="ai-note" style={{ marginBottom: 14 }}>
         <Sparkles size={14} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-        {provider === 'fallback'
-          ? 'Grok ainda não ativado neste Worker: usando o provedor alternativo já configurado. Adicione o secret GROK_API_KEY para ativar o Grok.'
+        {provider === 'groq'
+          ? 'IA gratuita ativa (Groq). Sem cobrança da xAI; respeite os limites do plano gratuito do Groq.'
           : provider === 'xai'
             ? 'Grok ativo pelo Worker seguro. A chave permanece no servidor.'
-            : proxyUrl.trim()
-              ? `Grok conectado pelo Worker: ${proxyUrl.trim()}`
-              : 'Grok externo selecionado, mas o Worker ainda não foi configurado. Abra Configurações > IA.'}
+            : provider === 'openai'
+              ? 'IA ativa via OpenAI pelo Worker seguro. A chave permanece no servidor.'
+              : proxyUrl.trim()
+                ? `Proxy de IA conectado: ${proxyUrl.trim()}. O provedor é escolhido no Worker.`
+                : 'Proxy de IA não configurado. Abra Configurações > IA.'}
       </div>
 
       <Card className="chat">

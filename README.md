@@ -97,8 +97,10 @@ personal-os/
 Uso pessoal / projeto de portfólio. Adapte conforme necessário.
 
 
-## IA externa (Grok)
+## IA externa (gratuita por padrão)
 
-O Personal OS usa Grok (xAI) como provedor externo padrão. O frontend não contém chave de API. O Worker em `workers/grok-proxy/` já está publicado em `https://personal-agent-dashboard-ai.kl-santdev.workers.dev`, e o app aponta para `/api/grok` por padrão. Falta apenas cadastrar `GROK_API_KEY` como secret para ativar o Grok real; até lá, o Worker usa o `GROQ_API_KEY` existente como fallback e informa isso na interface. Veja `workers/grok-proxy/README.md`.
+O Personal OS usa o **Groq** como provedor externo gratuito padrão. O frontend não contém chave de API. O Worker em `workers/grok-proxy/` já está publicado em `https://personal-agent-dashboard-ai.kl-santdev.workers.dev`, e o app aponta para `/api/grok` por padrão. O secret `GROQ_API_KEY` já está cadastrado; o chat funciona sem cobrança da xAI, respeitando os limites do plano gratuito do Groq.
+
+Grok/xAI é opcional e pago. Se `GROK_API_KEY` for cadastrado no Worker, ele passa a ser preferido automaticamente. Veja `workers/grok-proxy/README.md`.
 
 O Brain padrão está em `src/seed.ts` e pode ser personalizado nas configurações. As respostas da IA são consultivas; operações que alterem o workspace continuam exigindo prévia, validação e aprovação explícita.

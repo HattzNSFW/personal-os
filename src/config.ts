@@ -1,8 +1,9 @@
 /**
  * Safe public configuration.
  *
- * The Grok Worker URL is public and contains no secret. The xAI API key lives
- * only as a Cloudflare Worker secret. Builds may override the URL with
+ * The AI Worker URL is public and contains no secret. Provider keys live only
+ * as Cloudflare Worker secrets. The default provider is the free Groq plan;
+ * Grok/xAI is optional and paid. Builds may override the URL with
  * VITE_GROK_PROXY_URL (for example, when using a custom domain).
  */
 export const DEFAULT_GROK_PROXY_URL =
