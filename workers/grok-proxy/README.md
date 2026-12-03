@@ -1,23 +1,47 @@
 # Personal OS — Grok Worker
 
-Este Worker é o proxy entre o frontend estático (GitHub Pages) e a API da xAI. A chave Grok nunca deve ser colocada em `VITE_*`, no repositório ou no bundle do navegador.
+Este Worker é o proxy entre o frontend estático (GitHub Pages) e a API da xAI. A chave do Grok nunca deve ser colocada em `VITE_*`, no repositório ou no bundle do navegador.
 
-## Configuração
+## Worker já publicado
 
-1. Crie um Worker no Cloudflare.
-2. Copie `wrangler.toml.example` para `wrangler.toml`.
-3. Configure `GROK_MODEL` com um identificador de modelo atualmente habilitado na sua conta xAI.
-4. Configure `ALLOWED_ORIGINS` com a origem exata do GitHub Pages, por exemplo `https://SEU_USUARIO.github.io`. Se usar domínio próprio, inclua-o também.
-5. Cadastre a chave como secret: `npx wrangler secret put GROK_API_KEY`.
-6. Publique com `npx wrangler deploy --config wrangler.toml`.
-7. Configure regras de rate limiting no Cloudflare para limitar abuso do endpoint. CORS não é autenticação e não impede chamadas server-to-server.
-8. Copie a URL HTTPS do Worker para `VITE_GROK_PROXY_URL` no ambiente de build, ou cole a URL em Configurações > IA.
+O Worker está publicado em:
+
+```
+https://personal-agent-dashboard-ai.kl-santdev.workers.dev
+```
+
+O app já aponta para `https://personal-agent-dashboard-ai.kl-santdev.workers.dev/api/grok` por padrão. A URL é pública e não contém segredo.
+
+## Estado atual
+
+- `GROQ_API_KEY` já está configurado como secret e funciona como **fallback temporário**.
+- `GROK_API_KEY` ainda **não** está configurado. Sem ele, o Worker responde com `provider: "groq"` e o app mostra que o Grok ainda não foi ativado.
+- Assim que `GROK_API_KEY` for cadastrado, o Worker passa a preferir o Grok automaticamente, sem precisar alterar o frontend.
+
+## Ativar o Grok real
+
+1. Crie uma chave em https://console.x.ai (a API da xAI é paga; confira preços e limites).
+2. No diretório `workers/grok-proxy`, rode:
+
+```powershell
+npx.cmd wrangler secret put GROK_API_KEY --config wrangler.toml
+```
+
+3. Cole a chave no prompt oculto. Não cole a chave no chat, em arquivos do repositório ou em variáveis `VITE_*`.
+4. Confirme o modelo em `wrangler.toml` (`GROK_MODEL = "grok-4.7"` por padrão). Se sua conta xAI usar outro identificador, ajuste e publique de novo:
+
+```powershell
+npx.cmd wrangler deploy --config wrangler.toml
+```
+
+5. Teste com uma mensagem no app. A resposta deve trazer `provider: "xai"`.
 
 ## Contrato
 
-- `POST` JSON: `{ prompt, system, messages }`.
-- Resposta: `{ text }`.
-- O modelo é escolhido exclusivamente por `GROK_MODEL` no Worker; o cliente não pode selecionar modelo.
+- `POST /api/grok` com JSON `{ prompt, system, messages }`.
+- Resposta: `{ text, content, provider }`, onde `provider` é `xai`, `groq` ou `openai`.
+- `POST /api/chat` continua aceitando `{ messages }` para compatibilidade.
+- O modelo é escolhido no Worker; o cliente não pode selecionar modelo.
 - Corpo limitado a 32 KB, prompt e mensagens limitados, CORS com allowlist.
 - O Worker não persiste prompts nem respostas.
 

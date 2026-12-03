@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Send, Sparkles, Trash2 } from 'lucide-react';
+import { DEFAULT_GROK_PROXY_URL } from '../config';
 import { now } from '../core';
 import { db } from '../db';
 import { getSetting } from '../repo';
@@ -14,8 +15,9 @@ export default function AiPage() {
   const notify = useUi((s) => s.notify);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [messages, setMessages] = useState<ChatMsg[]>(() => [{ role: 'system', content: 'Grok é o provedor externo padrão. Configure o Worker para começar a conversar; nenhuma chave é armazenada no navegador.', at: Date.now() }]);
-  const [proxyUrl, setProxyUrl] = useState(import.meta.env.VITE_GROK_PROXY_URL ?? '');
+  const [messages, setMessages] = useState<ChatMsg[]>(() => [{ role: 'system', content: 'Grok é o provedor externo padrão. Sua mensagem e um resumo limitado do workspace são enviados somente quando você pressiona Enviar; nenhuma chave é armazenada no navegador.', at: Date.now() }]);
+  const [proxyUrl, setProxyUrl] = useState(DEFAULT_GROK_PROXY_URL);
+  const [provider, setProvider] = useState<'xai' | 'fallback' | null>(null);
   const [brain, setBrain] = useState(GROK_BRAIN);
   const scrollRef = useRef<HTMLDivElement>(null);
   const tasks = useLiveQuery(() => db.tasks.filter((t) => t.deletedAt === null).toArray(), [], []);
@@ -24,7 +26,7 @@ export default function AiPage() {
   const report = useLiveQuery(() => db.reports.orderBy('generatedAt').reverse().limit(1).first(), [], undefined);
 
   useEffect(() => {
-    getSetting<string>('aiProxyUrl', import.meta.env.VITE_GROK_PROXY_URL ?? '').then((value) => setProxyUrl(value || import.meta.env.VITE_GROK_PROXY_URL || '')).catch(() => undefined);
+    getSetting<string>('aiProxyUrl', DEFAULT_GROK_PROXY_URL).then((value) => setProxyUrl(value || DEFAULT_GROK_PROXY_URL)).catch(() => undefined);
     getSetting<string>('aiBrain', GROK_BRAIN).then(setBrain).catch(() => undefined);
   }, []);
   useEffect(() => { scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' }); }, [messages]);
@@ -72,8 +74,9 @@ export default function AiPage() {
         throw new Error(`Proxy respondeu ${res.status}${detail ? `: ${detail.slice(0, 220)}` : ''}`);
       }
       const data = await res.json() as any;
-      const answer = data?.text ?? data?.message ?? data?.choices?.[0]?.message?.content ?? data?.output_text;
+      const answer = data?.text ?? data?.message ?? data?.content ?? data?.choices?.[0]?.message?.content ?? data?.output_text;
       if (typeof answer !== 'string' || !answer.trim()) throw new Error('O Worker retornou uma resposta vazia ou em formato desconhecido.');
+      setProvider(data?.provider === 'xai' ? 'xai' : data?.provider === 'fallback' ? 'fallback' : null);
       setMessages((m) => [...m, { role: 'assistant', content: answer, at: now() }]);
     } catch (err) {
       setMessages((m) => [...m, { role: 'assistant', content: `Não consegui usar o Grok externo: ${err instanceof Error ? err.message : 'erro desconhecido'}. Verifique a URL e a configuração do Worker.`, at: now() }]);
@@ -93,7 +96,13 @@ export default function AiPage() {
 
       <div className="ai-note" style={{ marginBottom: 14 }}>
         <Sparkles size={14} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-        {proxyUrl.trim() ? `Grok conectado pelo Worker: ${proxyUrl.trim()}` : 'Grok externo selecionado, mas o Worker ainda não foi configurado. Abra Configurações > IA.'}
+        {provider === 'fallback'
+          ? 'Grok ainda não ativado neste Worker: usando o provedor alternativo já configurado. Adicione o secret GROK_API_KEY para ativar o Grok.'
+          : provider === 'xai'
+            ? 'Grok ativo pelo Worker seguro. A chave permanece no servidor.'
+            : proxyUrl.trim()
+              ? `Grok conectado pelo Worker: ${proxyUrl.trim()}`
+              : 'Grok externo selecionado, mas o Worker ainda não foi configurado. Abra Configurações > IA.'}
       </div>
 
       <Card className="chat">

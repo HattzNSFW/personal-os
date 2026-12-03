@@ -99,6 +99,6 @@ Uso pessoal / projeto de portfólio. Adapte conforme necessário.
 
 ## IA externa (Grok)
 
-O Personal OS usa Grok (xAI) como provedor externo padrão. O frontend não contém chave de API. Configure e publique o Worker em `workers/grok-proxy/` seguindo `workers/grok-proxy/README.md`, defina `GROK_API_KEY` como secret, `GROK_MODEL` e `ALLOWED_ORIGINS`, e então informe a URL em Configurações > IA ou defina `VITE_GROK_PROXY_URL` no build.
+O Personal OS usa Grok (xAI) como provedor externo padrão. O frontend não contém chave de API. O Worker em `workers/grok-proxy/` já está publicado em `https://personal-agent-dashboard-ai.kl-santdev.workers.dev`, e o app aponta para `/api/grok` por padrão. Falta apenas cadastrar `GROK_API_KEY` como secret para ativar o Grok real; até lá, o Worker usa o `GROQ_API_KEY` existente como fallback e informa isso na interface. Veja `workers/grok-proxy/README.md`.
 
 O Brain padrão está em `src/seed.ts` e pode ser personalizado nas configurações. As respostas da IA são consultivas; operações que alterem o workspace continuam exigindo prévia, validação e aprovação explícita.

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, RotateCcw, Save, Trash2, Upload } from 'lucide-react';
+import { DEFAULT_GROK_PROXY_URL } from '../config';
 import { downloadText, now } from '../core';
 import { db } from '../db';
 import { getSetting, setSetting } from '../repo';
@@ -19,7 +20,7 @@ export default function SettingsPage() {
   const notify = useUi((s) => s.notify);
   const [tab, setTab] = useState<Tab>('workspace');
   const [workspaceName, setWorkspaceName] = useState('Meu Personal OS');
-  const [proxyUrl, setProxyUrl] = useState(import.meta.env.VITE_GROK_PROXY_URL ?? '');
+  const [proxyUrl, setProxyUrl] = useState(DEFAULT_GROK_PROXY_URL);
   const [aiBrain, setAiBrain] = useState('');
   const [observerEnabled, setObserverEnabled] = useState(true);
   const [reportsEnabled, setReportsEnabled] = useState(true);
@@ -28,7 +29,7 @@ export default function SettingsPage() {
 
   useEffect(() => {
     getSetting<string>('workspaceName', 'Meu Personal OS').then(setWorkspaceName).catch(() => undefined);
-    getSetting<string>('aiProxyUrl', import.meta.env.VITE_GROK_PROXY_URL ?? '').then((value) => setProxyUrl(value || import.meta.env.VITE_GROK_PROXY_URL || '')).catch(() => undefined);
+    getSetting<string>('aiProxyUrl', DEFAULT_GROK_PROXY_URL).then((value) => setProxyUrl(value || DEFAULT_GROK_PROXY_URL)).catch(() => undefined);
     getSetting<string>('aiBrain', GROK_BRAIN).then((value) => setAiBrain(value || GROK_BRAIN)).catch(() => undefined);
     getSetting<boolean>('observerEnabled', true).then(setObserverEnabled).catch(() => undefined);
     getSetting<boolean>('reportsEnabled', true).then(setReportsEnabled).catch(() => undefined);
