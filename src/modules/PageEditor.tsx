@@ -6,7 +6,7 @@ import { cx, dateKey, formatDate } from '../core';
 import { db, type Block, type BlockType } from '../db';
 import { createEntity, softDelete, updateEntity } from '../repo';
 import { useUi } from '../store';
-import { Badge, Button, Card, EmptyState, IconButton, Input } from '../ui';
+import { Badge, Button, Card, EmptyState, IconButton } from '../ui';
 
 type SaveState = 'saved' | 'saving' | 'error';
 
@@ -47,6 +47,7 @@ function BlockRow({
     if (!dirty.current) return;
     onState('saving');
     const timer = window.setTimeout(() => {
+      dirty.current = false;
       void onSave(block.id, { text }).then(() => onState('saved')).catch(() => onState('error'));
     }, 650);
     return () => window.clearTimeout(timer);
@@ -176,7 +177,9 @@ export default function PageEditor() {
   const notify = useUi((s) => s.notify);
   const page = useLiveQuery(() => (pageId ? db.pages.get(pageId) : undefined), [pageId]);
   const blocks = useLiveQuery(
-    () => (pageId ? db.blocks.where('pageId').equals(pageId).sortBy('orderIndex') : []),
+    () => (pageId
+      ? db.blocks.where('pageId').equals(pageId).filter((block) => block.deletedAt === null).sortBy('orderIndex')
+      : []),
     [pageId],
     [] as Block[],
   );
@@ -208,7 +211,8 @@ export default function PageEditor() {
     const current = await db.blocks.get(id);
     if (!current) return;
     await updateEntity(db.blocks, id, { data: { ...current.data, ...data } as Block['data'] }, 'block');
-    await updateEntity(db.pages, page.id, { blockCount: await db.blocks.where('pageId').equals(page.id).count() }, 'page');
+    const blockCount = await db.blocks.where('pageId').equals(page.id).filter((block) => block.deletedAt === null).count();
+    await updateEntity(db.pages, page.id, { blockCount }, 'page');
   };
 
   async function addBlock(type: BlockType, after?: Block) {
@@ -234,14 +238,16 @@ export default function PageEditor() {
       data: type === 'heading' ? { text: '', level: 2 } : type === 'callout' ? { text: '', tone: 'info' } : { text: '' },
       collapsed: false,
     }, 'block');
-    await updateEntity(db.pages, page.id, { blockCount: (blocks ?? []).length + 1 }, 'page');
+    const blockCount = await db.blocks.where('pageId').equals(page.id).filter((row) => row.deletedAt === null).count();
+    await updateEntity(db.pages, page.id, { blockCount }, 'page');
     setFocusId(block.id);
   }
 
   async function deleteBlock(id: string) {
     if (!page) return;
     await softDelete(db.blocks, id, 'block');
-    await updateEntity(db.pages, page.id, { blockCount: Math.max(0, (blocks ?? []).length - 1) }, 'page');
+    const blockCount = await db.blocks.where('pageId').equals(page.id).filter((row) => row.deletedAt === null).count();
+    await updateEntity(db.pages, page.id, { blockCount }, 'page');
     notify('Bloco removido.', 'success');
   }
 
@@ -323,7 +329,6 @@ export default function PageEditor() {
         <IconButton label="Voltar" onClick={() => navigate('/pages')}><ArrowLeft size={14} /></IconButton>
         Enter cria um novo bloco · Shift+Enter quebra linha · Ctrl/Cmd+S salva · Backspace em bloco vazio remove.
       </div>
-      <Input type="hidden" value="" readOnly />
     </div>
   );
 }

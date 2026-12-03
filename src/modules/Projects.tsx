@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Plus, Trash2 } from 'lucide-react';
 import { formatDate } from '../core';
 import { db, type Priority, type Project, type ProjectStatus } from '../db';
+import { clearProjectReferences } from '../lib/relations';
 import { createEntity, softDelete, updateEntity } from '../repo';
 import { useUi } from '../store';
 import {
@@ -30,7 +31,7 @@ export default function Projects() {
 
   const progressOf = (p: Project) => {
     if (p.progressMode === 'manual') return p.manualProgress ?? 0;
-    const list = (tasks ?? []).filter((t) => t.projectId === p.id as string);
+    const list = (tasks ?? []).filter((t) => t.projectId === p.id as string && t.status !== 'cancelled');
     if (list.length === 0) return 0;
     return Math.round((list.filter((t) => t.status === 'done').length / list.length) * 100);
   };
@@ -49,7 +50,7 @@ export default function Projects() {
 
   async function save() {
     const name = draft.name.trim();
-    if (!name) return;
+    if (!name) { notify('Informe um nome para o projeto.', 'error'); return; }
     const payload = {
       name, description: draft.description.trim(), status: draft.status, priority: draft.priority,
       dueDateKey: draft.dueDateKey || null, areaId: draft.areaId || null,
@@ -68,6 +69,7 @@ export default function Projects() {
 
   async function remove(p: Project) {
     if (!window.confirm(`Excluir "${p.name}"? As tarefas continuam existindo, mas ficam sem projeto.`)) return;
+    await clearProjectReferences(p.id as string);
     await softDelete(db.projects, p.id as string, 'project');
     setOpen(false);
     notify('Projeto movido para a lixeira.', 'success');
@@ -94,7 +96,7 @@ export default function Projects() {
         <div className="grid-3">
           {filtered.map((p) => {
             const area = (areas ?? []).find((a) => a.id as string === p.areaId);
-            const count = (tasks ?? []).filter((t) => t.projectId === p.id as string);
+            const count = (tasks ?? []).filter((t) => t.projectId === p.id as string && t.status !== 'cancelled');
             const done = count.filter((t) => t.status === 'done').length;
             return (
               <Card key={p.id as string} className="project-card">

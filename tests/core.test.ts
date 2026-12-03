@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, dateKey, formatMinor, isoWeek, parseMinor, startOfWeekKey } from '../src/core';
+import { addDays, dateKey, formatMinor, isoWeek, parseMinor, parseMoneyToMinor, startOfWeekKey } from '../src/core';
 
 describe('core utils', () => {
   it('formata moeda em centavos', () => {
@@ -11,6 +11,14 @@ describe('core utils', () => {
     expect(parseMinor('10,50')).toBe(1050);
     expect(parseMinor('R$ 1.234,56')).toBe(123456);
     expect(parseMinor('')).toBe(0);
+    expect(parseMinor('12.5')).toBe(1250);
+  });
+
+  it('rejeita valores monetários ambíguos em vez de salvar zero', () => {
+    expect(parseMoneyToMinor('abc')).toBeNull();
+    expect(parseMoneyToMinor('')).toBeNull();
+    expect(parseMoneyToMinor('10,50')).toBe(1050);
+    expect(parseMoneyToMinor('1234.56')).toBe(123456);
   });
 
   it('calcula dias e início da semana', () => {

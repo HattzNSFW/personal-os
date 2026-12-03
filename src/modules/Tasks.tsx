@@ -18,6 +18,7 @@ const priorityLabel: Record<Priority, string> = { none: 'Sem prioridade', low: '
 const priorityTone: Record<Priority, 'neutral' | 'blue' | 'amber' | 'red' | 'violet'> = {
   none: 'neutral', low: 'blue', medium: 'amber', high: 'red', urgent: 'violet',
 };
+const priorityRank: Record<Priority, number> = { none: 0, low: 1, medium: 2, high: 3, urgent: 4 };
 
 type Draft = {
   title: string; description: string; status: TaskStatus; priority: Priority;
@@ -58,14 +59,17 @@ export default function Tasks() {
       if (tab === 'today') return !['done', 'cancelled'].includes(t.status) && (t.dueDateKey === today || t.status === 'doing');
       if (tab === 'inbox') return t.status === 'inbox';
       if (tab === 'done') return t.status === 'done';
-      return true;
+      return !['done', 'cancelled'].includes(t.status);
     });
     if (priority !== 'all') list = list.filter((t) => t.priority === priority);
     if (query.trim()) {
       const q = query.toLowerCase();
       list = list.filter((t) => t.title.toLowerCase().includes(q) || t.description.toLowerCase().includes(q));
     }
-    return list.sort((a, b) => (a.dueDateKey ?? '9999-12-31').localeCompare(b.dueDateKey ?? '9999-12-31') || b.priority.localeCompare(a.priority));
+    return list.sort((a, b) =>
+      (a.dueDateKey ?? '9999-12-31').localeCompare(b.dueDateKey ?? '9999-12-31')
+      || priorityRank[b.priority] - priorityRank[a.priority]
+      || a.title.localeCompare(b.title, 'pt-BR'));
   }, [tasks, tab, priority, query, today]);
 
   const grouped = useMemo(() => {
@@ -95,7 +99,12 @@ export default function Tasks() {
 
   async function save() {
     const title = draft.title.trim();
-    if (!title) return;
+    if (!title) { notify('Informe um título para a tarefa.', 'error'); return; }
+    const estimateMinutes = draft.estimateMinutes.trim() ? Math.floor(Number(draft.estimateMinutes)) : null;
+    if (estimateMinutes !== null && (!Number.isFinite(estimateMinutes) || estimateMinutes < 0)) {
+      notify('A estimativa deve ser um número de minutos maior ou igual a zero.', 'error');
+      return;
+    }
     const payload = {
       title,
       description: draft.description.trim(),
@@ -104,7 +113,7 @@ export default function Tasks() {
       dueDateKey: draft.dueDateKey || null,
       projectId: draft.projectId || null,
       areaId: draft.areaId || null,
-      estimateMinutes: draft.estimateMinutes ? Number(draft.estimateMinutes) : null,
+      estimateMinutes,
     };
     if (editing) {
       await updateEntity(db.tasks, editing.id, { ...payload, completedAt: payload.status === 'done' ? (editing.completedAt ?? Date.now()) : null }, 'task');

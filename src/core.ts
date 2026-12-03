@@ -128,23 +128,36 @@ export function startOfWeekKey(key: string = dateKey()): string {
 
 /* ---------- Dinheiro ---------- */
 
+/** Converte texto em reais para centavos, aceitando 1.234,56 e 1234.56. */
+function normalizeMoney(input: string): number | null {
+  const clean = input.replace(/\s/g, '').replace(/R\$/gi, '').trim();
+  if (!clean) return null;
+  if (!/^-?\d[\d.,]*$/.test(clean)) return null;
+
+  const negative = clean.startsWith('-');
+  let abs = negative ? clean.slice(1) : clean;
+  if (!abs) return null;
+
+  if (abs.includes(',')) {
+    abs = abs.replace(/\./g, '').replace(',', '.');
+  } else if ((abs.match(/\./g)?.length ?? 0) > 1 || /\.\d{3}$/.test(abs)) {
+    // Pontos usados como separador de milhar: 1.234 / 12.345.678.
+    abs = abs.replace(/\./g, '');
+  }
+
+  if (!/^\d+(\.\d{1,2})?$/.test(abs)) return null;
+  const value = Number(abs);
+  if (!Number.isFinite(value)) return null;
+  const minor = Math.round(value * 100);
+  return negative ? -minor : minor;
+}
+
 export function parseMinor(input: string): number {
-  const clean = input.replace(/\s/g, '').replace(/R\$/gi, '').replace(/\./g, '').replace(',', '.').trim();
-  if (!clean) return 0;
-  const neg = clean.startsWith('-');
-  const abs = neg ? clean.slice(1) : clean;
-  if (!/^\d+(\.\d{1,2})?$/.test(abs)) return 0;
-  const [whole, frac = ''] = abs.split('.');
-  const minor = Number(whole) * 100 + Number((frac + '00').slice(0, 2));
-  return neg ? -minor : minor;
+  return normalizeMoney(input) ?? 0;
 }
 
 export function parseMoneyToMinor(input: string): number | null {
-  const clean = input.replace(/\s/g, '').replace(/R\$/gi, '').replace(/\./g, '').replace(',', '.').trim();
-  if (!/^-?\d+(\.\d{1,2})?$/.test(clean)) return null;
-  const value = Number(clean);
-  if (!Number.isFinite(value)) return null;
-  return Math.round(value * 100);
+  return normalizeMoney(input);
 }
 
 export function formatMinor(amountMinor: number, currency = 'BRL'): string {

@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Plus, Trash2 } from 'lucide-react';
 import { formatDate } from '../core';
 import { db, type Goal } from '../db';
+import { clearGoalReferences } from '../lib/relations';
 import { createEntity, softDelete, updateEntity } from '../repo';
 import { useUi } from '../store';
 import {
@@ -29,7 +30,7 @@ export default function Goals() {
 
   const progress = (g: Goal) => {
     if (g.targetValue && g.targetValue > 0) return Math.max(0, Math.min(100, Math.round(((g.currentValue ?? 0) / g.targetValue) * 100)));
-    const linked = (tasks ?? []).filter((t) => t.goalId === g.id);
+    const linked = (tasks ?? []).filter((t) => t.goalId === g.id && t.status !== 'cancelled');
     if (linked.length === 0) return 0;
     return Math.round((linked.filter((t) => t.status === 'done').length / linked.length) * 100);
   };
@@ -52,12 +53,17 @@ export default function Goals() {
 
   async function save() {
     const title = draft.title.trim();
-    if (!title) return;
+    if (!title) { notify('Informe um título para a meta.', 'error'); return; }
+    const targetValue = draft.targetValue.trim() ? Number(draft.targetValue) : null;
+    const currentValue = draft.currentValue.trim() ? Number(draft.currentValue) : null;
+    if ((targetValue !== null && !Number.isFinite(targetValue)) || (currentValue !== null && !Number.isFinite(currentValue))) {
+      notify('Alvo e valor atual devem ser números válidos.', 'error');
+      return;
+    }
     const payload = {
       title, description: draft.description.trim(), category: draft.category.trim() || null,
       status: draft.status, dueDateKey: draft.dueDateKey || null, areaId: draft.areaId || null,
-      targetValue: draft.targetValue ? Number(draft.targetValue) : null,
-      currentValue: draft.currentValue ? Number(draft.currentValue) : null,
+      targetValue, currentValue,
       unit: draft.unit.trim() || null,
     };
     if (editing) {
@@ -71,7 +77,8 @@ export default function Goals() {
   }
 
   async function remove(g: Goal) {
-    if (!window.confirm(`Excluir a meta "${g.title}"?`)) return;
+    if (!window.confirm(`Excluir a meta "${g.title}"? Tarefas e projetos vinculados continuam existindo, mas ficam sem meta.`)) return;
+    await clearGoalReferences(g.id);
     await softDelete(db.goals, g.id, 'goal');
     setOpen(false);
     notify('Meta movida para a lixeira.', 'success');

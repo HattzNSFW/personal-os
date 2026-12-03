@@ -114,7 +114,7 @@ const tourSteps: TourStep[] = [
   { to: '/knowledge', selector: '[data-tour="knowledge"]', title: 'Conhecimento', body: 'Busque em páginas, tarefas, projetos e metas a partir de um só lugar.', placement: 'bottom' },
   { to: '/areas', selector: '[data-tour="areas"]', title: 'Áreas', body: 'Crie seus próprios contextos e vincule páginas, projetos, metas, tarefas e hábitos. O workspace começa sem áreas predefinidas.', placement: 'bottom' },
   { to: '/intelligence', selector: '[data-tour="intelligence"]', title: 'Inteligência', body: 'Relatórios semanais locais, achados e recomendações baseados no seu uso — com privacidade.', placement: 'bottom' },
-  { to: '/ai', selector: '[data-tour="ai"]', title: 'Assistente IA', body: 'A IA gratuita (Groq) vem ativada por padrão. O Brain orienta como analisar e trabalhar; as alterações sempre dependem da sua aprovação. Grok/xAI é opcional e pago.', placement: 'bottom' },
+  { to: '/ai', selector: '[data-tour="ai"]', title: 'Assistente IA', body: 'A IA gratuita (Groq) vem ativada por padrão. O Brain orienta como analisar e trabalhar; alterações pedidas por você são validadas e aplicadas no workspace, e exclusões pedem confirmação. Grok/xAI é opcional e pago.', placement: 'bottom' },
   { to: '/settings', selector: '[data-tour="settings"]', title: 'Configurações', body: 'Backup/import, reset, observador, relatórios e integrações. Seus dados ficam neste dispositivo.', placement: 'bottom' },
 ];
 
@@ -320,7 +320,12 @@ function Shell() {
   const openTasks = useLiveQuery(() => db.tasks.filter((t) => t.deletedAt === null && !['done', 'cancelled'].includes(t.status)).count(), [], 0);
   const habits = useLiveQuery(() => db.habits.filter((h) => h.deletedAt === null && h.archivedAt === null).count(), [], 0);
   const today = dateKey();
-  const habitsDone = useLiveQuery(() => db.habitEntries.where('dateKey').equals(today).count(), [today], 0);
+  const habitsDone = useLiveQuery(async () => {
+    const active = await db.habits.filter((habit) => habit.deletedAt === null && habit.archivedAt === null).toArray();
+    const ids = new Set(active.map((habit) => habit.id));
+    const entries = await db.habitEntries.where('dateKey').equals(today).filter((entry) => entry.deletedAt === null).toArray();
+    return new Set(entries.filter((entry) => ids.has(entry.habitId)).map((entry) => entry.habitId)).size;
+  }, [today], 0);
 
   useEffect(() => {
     let cancelled = false;

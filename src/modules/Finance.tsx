@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Plus, Trash2 } from 'lucide-react';
-import { cx, dateKey, formatDate, formatMinor, parseMinor } from '../core';
+import { cx, dateKey, formatDate, formatMinor, parseMoneyToMinor } from '../core';
 import { db, type FinanceAccount, type FinanceTransaction } from '../db';
 import { createEntity, softDelete, updateEntity } from '../repo';
 import { useUi } from '../store';
@@ -23,7 +23,10 @@ export default function Finance() {
 
   const accounts = useLiveQuery(() => db.financeAccounts.filter((a) => a.deletedAt === null && a.archivedAt === null).toArray(), [], [] as FinanceAccount[]);
   const categories = useLiveQuery(() => db.financeCategories.filter((c) => c.deletedAt === null).toArray(), [], []);
-  const txs = useLiveQuery(() => db.financeTransactions.filter((t) => t.deletedAt === null).reverse().sortBy('dateKey'), [], [] as FinanceTransaction[]);
+  const txs = useLiveQuery(async () => {
+    const rows = await db.financeTransactions.filter((t) => t.deletedAt === null).toArray();
+    return rows.sort((a, b) => b.dateKey.localeCompare(a.dateKey) || b.createdAt - a.createdAt);
+  }, [], [] as FinanceTransaction[]);
 
   const totals = useMemo(() => {
     const income = (txs ?? []).filter((t) => t.kind === 'income').reduce((s, t) => s + t.amountMinor, 0);
@@ -58,9 +61,9 @@ export default function Finance() {
   }
 
   async function save() {
-    const amountMinor = parseMinor(draft.amount);
-    if (!draft.description.trim() || amountMinor === null || amountMinor <= 0 || !draft.accountId) { notify('Preencha descrição, valor e conta.', 'error'); return; }
-    const payload = { accountId: draft.accountId, categoryId: draft.categoryId, kind: draft.kind, amountMinor, currency: 'BRL', dateKey: draft.dateKey, description: draft.description.trim(), tags: [] as string[] };
+    const amountMinor = parseMoneyToMinor(draft.amount);
+    if (!draft.description.trim() || amountMinor === null || amountMinor <= 0 || !draft.accountId || !draft.dateKey) { notify('Preencha descrição, um valor válido, uma data e uma conta.', 'error'); return; }
+    const payload = { accountId: draft.accountId, categoryId: draft.categoryId || null, kind: draft.kind, amountMinor, currency: 'BRL', dateKey: draft.dateKey, description: draft.description.trim(), tags: [] as string[] };
     if (editing) { await updateEntity(db.financeTransactions, editing.id, payload, 'financeTransaction'); notify('Lançamento atualizado.', 'success'); }
     else { await createEntity(db.financeTransactions, payload, 'financeTransaction'); notify('Lançamento registrado.', 'success'); }
     setOpen(false);
@@ -80,8 +83,10 @@ export default function Finance() {
 
   async function saveAccount() {
     const name = accName.trim();
-    if (!name) return;
-    await createEntity(db.financeAccounts, { name, type: 'checking', currency: 'BRL', openingBalanceMinor: parseMinor(accBalance), archivedAt: null }, 'financeAccount');
+    if (!name) { notify('Informe o nome da conta.', 'error'); return; }
+    const opening = parseMoneyToMinor(accBalance);
+    if (opening === null) { notify('Informe um saldo inicial válido.', 'error'); return; }
+    await createEntity(db.financeAccounts, { name, type: 'checking', currency: 'BRL', openingBalanceMinor: opening, archivedAt: null }, 'financeAccount');
     setAccName(''); setAccBalance('0'); setAccOpen(false);
     notify('Conta criada.', 'success');
   }
@@ -152,7 +157,7 @@ export default function Finance() {
       <Modal open={open} onClose={() => setOpen(false)} title={editing ? 'Editar lançamento' : 'Novo lançamento'} footer={<div className="spread"><div>{editing && <Button variant="danger" icon={<Trash2 size={14} />} onClick={() => removeTx(editing)}>Excluir</Button>}</div><div className="row"><Button variant="ghost" onClick={() => setOpen(false)}>Cancelar</Button><Button variant="primary" onClick={save}>{editing ? 'Salvar' : 'Registrar'}</Button></div></div>}>
         <Field label="Descrição"><Input value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} placeholder="Ex.: Mercado" autoFocus /></Field>
         <div className="grid-2">
-          <Field label="Tipo"><Select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as 'income' | 'expense' })}><option value="expense">Saída</option><option value="income">Entrada</option></Select></Field>
+          <Field label="Tipo"><Select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as 'income' | 'expense', categoryId: '' })}><option value="expense">Saída</option><option value="income">Entrada</option></Select></Field>
           <Field label="Valor (R$)"><Input inputMode="decimal" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} placeholder="0,00" /></Field>
           <Field label="Data"><Input type="date" value={draft.dateKey} onChange={(e) => setDraft({ ...draft, dateKey: e.target.value })} /></Field>
           <Field label="Conta"><Select value={draft.accountId} onChange={(e) => setDraft({ ...draft, accountId: e.target.value })}><option value="">Selecione</option>{(accounts ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</Select></Field>

@@ -143,14 +143,34 @@ export function Modal({ open, onClose, title, description, children, footer, wid
 }) {
   const titleId = useId();
   const ref = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
+
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCloseRef.current(); };
     document.addEventListener('keydown', onKey);
-    const first = ref.current?.querySelector<HTMLElement>('input, textarea, select, button');
-    first?.focus();
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+
+    // Focus only when the dialog opens. Re-running this on every parent render
+    // steals focus from number/date fields while the user is typing.
+    const frame = window.requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (ref.current && active instanceof HTMLElement && ref.current.contains(active)) return;
+      const first = ref.current?.querySelector<HTMLElement>(
+        'input:not([type="hidden"]):not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled])',
+      );
+      first?.focus();
+    });
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      document.removeEventListener('keydown', onKey);
+      restoreFocusRef.current?.focus?.();
+    };
+  }, [open]);
 
   if (!open) return null;
   return createPortal(

@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Check, Flame, Plus, Trash2 } from 'lucide-react';
 import { addDays, cx, dateKey, weekdayShort } from '../core';
 import { db, type Habit } from '../db';
-import { createEntity, softDelete, updateEntity } from '../repo';
+import { createEntity, restoreEntity, softDelete, updateEntity } from '../repo';
 import { useUi } from '../store';
 import { Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader, Select } from '../ui';
 
@@ -19,7 +19,7 @@ export default function Habits() {
   const [draft, setDraft] = useState<Draft>(empty);
 
   const habits = useLiveQuery(() => db.habits.filter((h) => h.deletedAt === null && h.archivedAt === null).toArray(), [], [] as Habit[]);
-  const entries = useLiveQuery(() => db.habitEntries.toArray(), [], []);
+  const entries = useLiveQuery(() => db.habitEntries.filter((e) => e.deletedAt === null).toArray(), [], []);
   const areas = useLiveQuery(() => db.areas.filter((a) => a.deletedAt === null).toArray(), [], []);
 
   const stats = useMemo(() => (habits ?? []).map((h) => {
@@ -40,8 +40,13 @@ export default function Habits() {
 
   async function save() {
     const name = draft.name.trim();
-    if (!name) return;
-    const payload = { name, cadence: draft.cadence, targetPerPeriod: Math.max(1, Number(draft.targetPerPeriod) || 7), areaId: draft.areaId || null, icon: draft.icon || 'flame', color: 'violet' as const };
+    if (!name) { notify('Informe um nome para o hábito.', 'error'); return; }
+    const target = Math.floor(Number(draft.targetPerPeriod));
+    if (!Number.isFinite(target) || target < 1) {
+      notify('A meta por período deve ser pelo menos 1.', 'error');
+      return;
+    }
+    const payload = { name, cadence: draft.cadence, targetPerPeriod: target, areaId: draft.areaId || null, icon: draft.icon || 'flame', color: 'violet' as const };
     if (editing) {
       await updateEntity(db.habits, editing.id, payload, 'habit');
       notify('Hábito atualizado.', 'success');
@@ -53,8 +58,14 @@ export default function Habits() {
   }
 
   async function toggle(habitId: string, day: string) {
-    const existing = (entries ?? []).find((e) => e.habitId === habitId && e.dateKey === day);
-    if (existing) { await db.habitEntries.delete(existing.id); return; }
+    // The compound index is unique, so even a soft-deleted entry must be
+    // restored instead of creating a duplicate check-in.
+    const existing = await db.habitEntries.where('[habitId+dateKey]').equals([habitId, day]).first();
+    if (existing) {
+      if (existing.deletedAt === null) await softDelete(db.habitEntries, existing.id, 'habitEntry');
+      else await restoreEntity(db.habitEntries, existing.id, 'habitEntry');
+      return;
+    }
     await createEntity(db.habitEntries, { habitId, dateKey: day, value: 1, note: null }, 'habitEntry');
   }
 

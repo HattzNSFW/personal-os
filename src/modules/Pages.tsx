@@ -32,7 +32,7 @@ export default function Pages() {
 
   async function create() {
     const clean = title.trim();
-    if (!clean) return;
+    if (!clean) { notify('Informe um título para a página.', 'error'); return; }
     const page = await createEntity(db.pages, {
       areaId: areaId || null, parentPageId: null, kind, title: clean, icon: 'file-text', description: null,
       orderIndex: String(Date.now()), isFavorite: false, isPinned: false, archivedAt: null, blockCount: 0,

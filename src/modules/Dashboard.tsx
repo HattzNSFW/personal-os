@@ -7,7 +7,7 @@ import {
   startOfWeekKey,
 } from '../core';
 import { db, type Habit, type Task } from '../db';
-import { createEntity, updateEntity } from '../repo';
+import { createEntity, restoreEntity, softDelete, updateEntity } from '../repo';
 import { useUi } from '../store';
 import {
   ArrowCta, Badge, Button, Card, EmptyState, Input, PageHeader, Progress, SectionHeader, StatCard,
@@ -24,11 +24,14 @@ export default function Dashboard() {
   const tasks = useLiveQuery(() => db.tasks.filter((t) => t.deletedAt === null).toArray(), [], [] as Task[]);
   const projects = useLiveQuery(() => db.projects.filter((p) => p.deletedAt === null).toArray(), [], []);
   const habits = useLiveQuery(() => db.habits.filter((h) => h.deletedAt === null && h.archivedAt === null).toArray(), [], [] as Habit[]);
-  const entries = useLiveQuery(() => db.habitEntries.toArray(), [], []);
-  const pages = useLiveQuery(() => db.pages.filter((p) => p.deletedAt === null).reverse().sortBy('updatedAt'), [], []);
-  const accounts = useLiveQuery(() => db.financeAccounts.filter((a) => a.deletedAt === null).toArray(), [], []);
-  const transactions = useLiveQuery(() => db.financeTransactions.toArray(), [], []);
-  const sessions = useLiveQuery(() => db.studySessions.toArray(), [], []);
+  const entries = useLiveQuery(() => db.habitEntries.filter((e) => e.deletedAt === null).toArray(), [], []);
+  const pages = useLiveQuery(async () => {
+    const rows = await db.pages.filter((p) => p.deletedAt === null && p.archivedAt === null).toArray();
+    return rows.sort((a, b) => b.updatedAt - a.updatedAt);
+  }, [], []);
+  const accounts = useLiveQuery(() => db.financeAccounts.filter((a) => a.deletedAt === null && a.archivedAt === null).toArray(), [], []);
+  const transactions = useLiveQuery(() => db.financeTransactions.filter((t) => t.deletedAt === null).toArray(), [], []);
+  const sessions = useLiveQuery(() => db.studySessions.filter((s) => s.deletedAt === null).toArray(), [], []);
   const reports = useLiveQuery(() => db.reports.orderBy('generatedAt').reverse().limit(1).toArray(), [], []);
 
   const openTasks = (tasks ?? []).filter((t) => !['done', 'cancelled'].includes(t.status));
@@ -78,7 +81,7 @@ export default function Dashboard() {
 
   const activeProjects = (projects ?? []).filter((p) => p.status === 'active').slice(0, 3);
   const projectProgress = (projectId: string) => {
-    const list = (tasks ?? []).filter((t) => t.projectId === projectId && t.deletedAt === null);
+    const list = (tasks ?? []).filter((t) => t.projectId === projectId && t.deletedAt === null && t.status !== 'cancelled');
     if (list.length === 0) return 0;
     return Math.round((list.filter((t) => t.status === 'done').length / list.length) * 100);
   };
@@ -103,9 +106,10 @@ export default function Dashboard() {
   }
 
   async function toggleHabit(habitId: string) {
-    const existing = (entries ?? []).find((e) => e.habitId === habitId && e.dateKey === today);
+    const existing = await db.habitEntries.where('[habitId+dateKey]').equals([habitId, today]).first();
     if (existing) {
-      await db.habitEntries.delete(existing.id);
+      if (existing.deletedAt === null) await softDelete(db.habitEntries, existing.id, 'habitEntry');
+      else await restoreEntity(db.habitEntries, existing.id, 'habitEntry');
       return;
     }
     await createEntity(db.habitEntries, {

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Download, RotateCcw, Save, Trash2, Upload } from 'lucide-react';
 import { DEFAULT_GROK_PROXY_URL } from '../config';
 import { downloadText, now } from '../core';
 import { db } from '../db';
 import { getSetting, setSetting } from '../repo';
-import { GROK_BRAIN, startTourDemo } from '../seed';
+import { AI_BRAIN_VERSION, GROK_BRAIN, startTourDemo } from '../seed';
 import { useUi } from '../store';
 import { Button, Card, Field, Input, PageHeader, Toggle } from '../ui';
 
@@ -18,7 +19,10 @@ type Tab = typeof tabs[number]['id'];
 
 export default function SettingsPage() {
   const notify = useUi((s) => s.notify);
-  const [tab, setTab] = useState<Tab>('workspace');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const tab: Tab = tabs.some((item) => item.id === requestedTab) ? requestedTab as Tab : 'workspace';
+  const setTab = (next: Tab) => setSearchParams(next === 'workspace' ? {} : { tab: next }, { replace: true });
   const [workspaceName, setWorkspaceName] = useState('Meu Personal OS');
   const [proxyUrl, setProxyUrl] = useState(DEFAULT_GROK_PROXY_URL);
   const [aiBrain, setAiBrain] = useState('');
@@ -46,7 +50,8 @@ export default function SettingsPage() {
   async function saveAi() {
     await setSetting('aiProxyUrl', proxyUrl.trim());
     await setSetting('aiProvider', 'auto');
-    await setSetting('aiBrain', aiBrain.trim());
+    await setSetting('aiBrain', aiBrain.trim() || GROK_BRAIN);
+    await setSetting('aiBrainVersion', AI_BRAIN_VERSION);
     notify('Configurações de IA salvas.', 'success');
   }
 
@@ -134,11 +139,14 @@ export default function SettingsPage() {
               <Field label="URL do proxy de IA" hint="Endpoint do proxy seguro. O Worker escolhe o provedor e injeta a chave no servidor.">
                 <Input value={proxyUrl} onChange={(e) => setProxyUrl(e.target.value)} placeholder="https://seu-worker.exemplo.workers.dev" />
               </Field>
-              <Field label="Brain do assistente (instruções do sistema)" hint="Define como a IA deve agir dentro do Personal OS. Enviado como system/instrução ao proxy.">
+              <Field label="Brain do assistente (instruções do sistema)" hint="Define como a IA deve agir dentro do Personal OS. Enviado como system/instrução ao proxy. O protocolo técnico de ações é anexado automaticamente.">
                 <textarea className="input textarea" style={{ minHeight: 180 }} value={aiBrain} onChange={(e) => setAiBrain(e.target.value)} />
               </Field>
-              <div className="ai-note">Contrato do Worker: recebe <code>{`{ prompt, context, system, messages }`}</code> e responde <code>{`{ text, provider }`}</code> (ou formato OpenAI-compatible). Nunca exponha chaves no cliente.</div>
-              <div className="row"><Button variant="primary" icon={<Save size={14} />} onClick={saveAi}>Salvar IA</Button></div>
+              <div className="ai-note">Contrato do Worker: recebe <code>{`{ prompt, context, system, messages }`}</code> e responde <code>{`{ text, provider }`}</code> (ou formato OpenAI-compatible). Nunca exponha chaves no cliente. A IA pode propor ações; a aplicação valida antes de alterar o IndexedDB e pede confirmação em exclusões.</div>
+              <div className="row">
+                <Button variant="ghost" icon={<RotateCcw size={14} />} onClick={() => { setAiBrain(GROK_BRAIN); notify('Brain padrão restaurado no editor. Salve para aplicar.', 'info'); }}>Restaurar Brain padrão</Button>
+                <Button variant="primary" icon={<Save size={14} />} onClick={saveAi}>Salvar IA</Button>
+              </div>
             </Card>
           )}
 

@@ -64,7 +64,12 @@ export default function CalendarPage() {
 
   async function save() {
     const title = draft.title.trim();
-    if (!title) return;
+    if (!title) { notify('Informe um título para o evento.', 'error'); return; }
+    if (!draft.dateKey) { notify('Informe a data do evento.', 'error'); return; }
+    if (!draft.allDay && draft.startTime && draft.endTime && draft.endTime < draft.startTime) {
+      notify('O horário final não pode ser anterior ao início.', 'error');
+      return;
+    }
     const payload = { title, description: draft.description.trim(), dateKey: draft.dateKey, startTime: draft.allDay ? null : (draft.startTime || null), endTime: draft.allDay ? null : (draft.endTime || null), allDay: draft.allDay, areaId: draft.areaId || null, location: null };
     if (editing) { await updateEntity(db.events, editing.id, payload, 'event'); notify('Evento atualizado.', 'success'); }
     else { await createEntity(db.events, payload, 'event'); notify('Evento criado.', 'success'); }

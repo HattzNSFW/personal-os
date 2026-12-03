@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Plus, Trash2 } from 'lucide-react';
 import { db, type DatabaseDef, type DbRecord, type PropertyDef } from '../db';
-import { createEntity, softDelete } from '../repo';
+import { createEntity, softDelete, updateEntity } from '../repo';
 import { uid } from '../core';
 import { useUi } from '../store';
 import { Button, Card, EmptyState, Field, Input, Modal, PageHeader, Select } from '../ui';
@@ -17,13 +17,14 @@ export default function Databases() {
   const [draft, setDraft] = useState<Draft>({ name: '', description: '', propName: 'Nome', propType: 'text' });
   const [recordDraft, setRecordDraft] = useState<Record<string, string>>({});
   const [openRec, setOpenRec] = useState(false);
+  const [editingRecord, setEditingRecord] = useState<DbRecord | null>(null);
 
   const selected = (databases ?? []).find((d) => d.id === selectedId) ?? (databases ?? [])[0] ?? null;
   const records = useLiveQuery(() => selected ? db.dbRecords.where('databaseId').equals(selected.id).filter((r) => r.deletedAt === null).toArray() : Promise.resolve([] as DbRecord[]), [selected?.id], [] as DbRecord[]);
 
   async function createDb() {
     const name = draft.name.trim();
-    if (!name) return;
+    if (!name) { notify('Informe um nome para a database.', 'error'); return; }
     const prop: PropertyDef = { id: uid(), name: draft.propName.trim() || 'Nome', type: draft.propType, options: [] };
     const dbDef = await createEntity(db.databases, { name, icon: 'database', description: draft.description.trim(), properties: [prop], archivedAt: null }, 'database');
     setOpenDb(false);
@@ -32,23 +33,54 @@ export default function Databases() {
     notify('Database criada.', 'success');
   }
 
-  async function createRecord() {
-    if (!selected) return;
-    await createEntity(db.dbRecords, { databaseId: selected.id, values: recordDraft, orderIndex: String(Date.now()), archivedAt: null }, 'dbRecord');
+  function openRecordCreate() {
+    setEditingRecord(null);
     setRecordDraft({});
-    setOpenRec(false);
-    notify('Registro criado.', 'success');
+    setOpenRec(true);
   }
 
-  async function removeRecord(r: DbRecord) {
+  function openRecordEdit(record: DbRecord) {
+    setEditingRecord(record);
+    setRecordDraft({ ...record.values });
+    setOpenRec(true);
+  }
+
+  function closeRecord() {
+    setOpenRec(false);
+    setEditingRecord(null);
+    setRecordDraft({});
+  }
+
+  async function saveRecord() {
+    if (!selected) return;
+    if (!Object.values(recordDraft).some((value) => value.trim())) {
+      notify('Preencha ao menos uma propriedade do registro.', 'error');
+      return;
+    }
+    if (editingRecord) {
+      await updateEntity(db.dbRecords, editingRecord.id, { values: recordDraft }, 'dbRecord');
+      notify('Registro atualizado.', 'success');
+    } else {
+      await createEntity(db.dbRecords, { databaseId: selected.id, values: recordDraft, orderIndex: String(Date.now()), archivedAt: null }, 'dbRecord');
+      notify('Registro criado.', 'success');
+    }
+    closeRecord();
+  }
+
+  async function removeRecord(record: DbRecord) {
     if (!window.confirm('Excluir este registro?')) return;
-    await softDelete(db.dbRecords, r.id, 'dbRecord');
+    await softDelete(db.dbRecords, record.id, 'dbRecord');
+    if (editingRecord?.id === record.id) closeRecord();
+    notify('Registro excluído.', 'success');
   }
 
   async function removeDb(d: DatabaseDef) {
-    if (!window.confirm(`Excluir a database "${d.name}"?`)) return;
+    if (!window.confirm(`Excluir a database "${d.name}" e seus registros?`)) return;
+    const linked = await db.dbRecords.where('databaseId').equals(d.id).filter((record) => record.deletedAt === null).toArray();
+    for (const record of linked) await softDelete(db.dbRecords, record.id, 'dbRecord');
     await softDelete(db.databases, d.id, 'database');
     if (selectedId === d.id) setSelectedId(null);
+    notify('Database e registros excluídos.', 'success');
   }
 
   const cols = selected?.properties ?? [];
@@ -74,14 +106,18 @@ export default function Databases() {
             <>
               <div className="spread" style={{ padding: '14px 16px 8px' }}>
                 <div><h2 style={{ fontSize: 15, fontWeight: 600 }}>{selected.name}</h2><p className="tiny">{selected.description}</p></div>
-                <div className="row"><Button size="sm" variant="secondary" icon={<Plus size={14} />} onClick={() => { setRecordDraft({}); setOpenRec(true); }}>Registro</Button><Button size="sm" variant="ghost" onClick={() => removeDb(selected)}><Trash2 size={14} /></Button></div>
+                <div className="row"><Button size="sm" variant="secondary" icon={<Plus size={14} />} onClick={openRecordCreate}>Registro</Button><Button size="sm" variant="ghost" onClick={() => removeDb(selected)}><Trash2 size={14} /></Button></div>
               </div>
               {(records ?? []).length === 0 ? <EmptyState title="Sem registros" description="Adicione o primeiro registro." /> : (
                 <div className="table-wrap"><table className="data-table"><thead><tr>{cols.map((c) => <th key={c.id}>{c.name}</th>)}<th></th></tr></thead><tbody>
                   {(records ?? []).map((r) => (
-                    <tr key={r.id}>
-                      {cols.map((c) => <td key={c.id}>{r.values[c.id] || <span className="tiny">—</span>}</td>)}
-                      <td><button className="icon-btn" aria-label="Excluir registro" onClick={() => removeRecord(r)}><Trash2 size={14} /></button></td>
+                    <tr key={r.id} className="row-click" onClick={() => openRecordEdit(r)}>
+                      {cols.map((c) => {
+                        const value = r.values[c.id];
+                        const display = c.type === 'checkbox' ? (value === 'true' ? 'Sim' : 'Não') : value;
+                        return <td key={c.id}>{display || <span className="tiny">—</span>}</td>;
+                      })}
+                      <td><button className="icon-btn" aria-label="Excluir registro" onClick={(e) => { e.stopPropagation(); void removeRecord(r); }}><Trash2 size={14} /></button></td>
                     </tr>
                   ))}
                 </tbody></table></div>
@@ -100,7 +136,13 @@ export default function Databases() {
         </div>
       </Modal>
 
-      <Modal open={openRec} onClose={() => setOpenRec(false)} title="Novo registro" footer={<><Button variant="ghost" onClick={() => setOpenRec(false)}>Cancelar</Button><Button variant="primary" onClick={createRecord}>Salvar</Button></>}>
+      <Modal open={openRec} onClose={closeRecord} title={editingRecord ? 'Editar registro' : 'Novo registro'} footer={
+        <>
+          {editingRecord && <Button variant="danger" icon={<Trash2 size={14} />} onClick={() => void removeRecord(editingRecord)}>Excluir</Button>}
+          <Button variant="ghost" onClick={closeRecord}>Cancelar</Button>
+          <Button variant="primary" onClick={() => void saveRecord()}>{editingRecord ? 'Salvar' : 'Criar'}</Button>
+        </>
+      }>
         {cols.map((c) => (
           <Field key={c.id} label={c.name}>
             {c.type === 'checkbox' ? (
